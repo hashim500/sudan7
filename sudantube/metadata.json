@@ -1,0 +1,6 @@
+{
+  "name": "سودان تيوب — SudanTube",
+  "description": "منصة المحتوى السوداني المختار مع لوحة تحكم متكاملة لإدارة الفيديوهات والأقسام والرسائل.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

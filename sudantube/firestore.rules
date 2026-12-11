@@ -1,0 +1,382 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =====================================================
+    // Phase 3: Global Hardened Primitives
+    // =====================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShortId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function emailToDocId(email) {
+      return email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'h500341791@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (
+          isVerifiedUser() && (
+            exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+            || (
+              request.auth.token.email is string
+              && exists(/databases/$(database)/documents/admins/$(emailToDocId(request.auth.token.email)))
+            )
+          )
+        );
+    }
+
+    function isSafeThumbnailRef(val) {
+      return val is string
+        && val.size() <= 1000
+        && (
+          val == ''
+          || val == 'firestore-thumb'
+          || val.matches('^/assets/[a-zA-Z0-9_\\-./]+$')
+          || val.matches('^/src/assets/[a-zA-Z0-9_\\-./]+$')
+          || val.matches('^https?://[^\\s]+$')
+        );
+    }
+
+    function isValidReplyMap(item) {
+      return item is map
+        && item.keys().hasAll(['by', 'text', 'at'])
+        && item.keys().hasOnly(['by', 'text', 'at'])
+        && item.by is string && item.by.size() >= 1 && item.by.size() <= 64
+        && item.text is string && item.text.size() >= 1 && item.text.size() <= 2000
+        && item.at is string && item.at.size() >= 1 && item.at.size() <= 40;
+    }
+
+    // =====================================================
+    // Pillar 2: Entity Validation Blueprints (No existing()/diff())
+    // =====================================================
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'siteName', 'tagline', 'heroTitle', 'heroSubtitle',
+          'aboutText', 'copyrightText', 'privacyPolicy', 'termsOfUse',
+          'seeded', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'siteName', 'tagline', 'heroTitle', 'heroSubtitle',
+          'aboutText', 'copyrightText', 'privacyPolicy', 'termsOfUse',
+          'seeded', 'updatedAt'
+        ])
+        && data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 120
+        && data.tagline is string && data.tagline.size() <= 200
+        && data.heroTitle is string && data.heroTitle.size() <= 200
+        && data.heroSubtitle is string && data.heroSubtitle.size() <= 600
+        && data.aboutText is string && data.aboutText.size() <= 1000
+        && data.copyrightText is string && data.copyrightText.size() <= 200
+        && data.privacyPolicy is string && data.privacyPolicy.size() <= 4000
+        && data.termsOfUse is string && data.termsOfUse.size() <= 4000
+        && data.seeded is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'order', 'createdAt', 'updatedAt'])
+        && isValidShortId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.order is int && data.order >= 1 && data.order <= 999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVideo(data) {
+      return data.keys().hasAll([
+          'id', 'youtubeId', 'youtubeUrl', 'title', 'description',
+          'categoryId', 'keywords', 'featured', 'visible', 'order',
+          'views', 'publishedAt', 'customThumbnail', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'youtubeId', 'youtubeUrl', 'title', 'description',
+          'categoryId', 'keywords', 'featured', 'visible', 'order',
+          'views', 'publishedAt', 'customThumbnail', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.id)
+        && data.youtubeId is string && data.youtubeId.size() == 11
+        && data.youtubeId.matches('^[a-zA-Z0-9_\\-]{11}$')
+        && data.youtubeUrl is string && data.youtubeUrl.size() <= 200
+        && data.youtubeUrl.matches('^https://www\\.youtube\\.com/watch\\?v=[a-zA-Z0-9_\\-]{11}$')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.description is string && data.description.size() <= 4000
+        && isValidShortId(data.categoryId)
+        && data.keywords is string && data.keywords.size() <= 500
+        && data.featured is bool
+        && data.visible is bool
+        && data.order is int && data.order >= 1 && data.order <= 9999
+        && data.views is int && data.views >= 0
+        && data.publishedAt is string && data.publishedAt.size() <= 40
+        && isSafeThumbnailRef(data.customThumbnail)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVideoThumbnail(data) {
+      return data.keys().hasAll(['videoId', 'dataUrl', 'updatedAt'])
+        && data.keys().hasOnly(['videoId', 'dataUrl', 'updatedAt'])
+        && isValidShortId(data.videoId)
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 32
+        && data.dataUrl.size() <= 300000
+        && data.dataUrl[0:32].matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/]+$')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll([
+          'id', 'senderName', 'contactInfo', 'subject', 'body',
+          'read', 'archived', 'replies', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'senderName', 'contactInfo', 'subject', 'body',
+          'read', 'archived', 'replies', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.id)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && data.contactInfo is string && data.contactInfo.size() <= 160
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 160
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 4000
+        && data.read is bool
+        && data.archived is bool
+        && data.replies is list
+        && data.replies.size() <= 50
+        && (
+          data.replies.size() == 0
+          || (
+            isValidReplyMap(data.replies[0])
+            && isValidReplyMap(data.replies[data.replies.size() - 1])
+          )
+        )
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['id', 'email', 'username', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'email', 'username', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 64
+        && data.role is string && data.role in ['مدير عام', 'مشرف محتوى']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =====================================================
+    // Phase 4 & 6: Final Production Collection Rules
+    // =====================================================
+
+    // Singleton public platform settings (/settings/main)
+    match /settings/{settingId} {
+      allow get: if settingId == 'main';
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && settingId == 'main'
+        && isValidSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidSettings(incoming())
+        && isVerifiedUser()
+        && settingId == 'main'
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'siteName', 'tagline', 'heroTitle', 'heroSubtitle',
+          'aboutText', 'copyrightText', 'privacyPolicy', 'termsOfUse',
+          'seeded', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if false;
+    }
+
+    // Public video categories catalog
+    match /categories/{categoryId} {
+      allow get: if isValidShortId(categoryId);
+      allow list: if resource.data.order >= 1 || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidShortId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().id == categoryId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidCategory(incoming())
+        && isVerifiedUser()
+        && isValidShortId(categoryId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'order', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerifiedUser()
+        && isValidShortId(categoryId)
+        && isAdmin();
+    }
+
+    // Video catalog (public sees visible == true only; admins manage all)
+    match /videos/{videoId} {
+      allow get: if isValidShortId(videoId)
+        && (existing().visible == true || isAdmin());
+      allow list: if resource.data.visible == true || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidShortId(videoId)
+        && isValidVideo(incoming())
+        && incoming().id == videoId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/categories/$(incoming().categoryId));
+      allow update: if isValidVideo(incoming())
+        && isValidShortId(videoId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action 1: Verified admin updates video metadata
+          (
+            isVerifiedUser()
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'youtubeId', 'youtubeUrl', 'title', 'description',
+              'categoryId', 'keywords', 'featured', 'visible',
+              'order', 'views', 'publishedAt', 'customThumbnail', 'updatedAt'
+            ])
+            && isAdmin()
+            && existsAfter(/databases/$(database)/documents/categories/$(incoming().categoryId))
+          )
+          ||
+          // Action 2: Increment view counter by exactly +1 on a public visible video
+          (
+            existing().visible == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['views'])
+            && incoming().views == existing().views + 1
+          )
+        );
+      allow delete: if isVerifiedUser()
+        && isValidShortId(videoId)
+        && isAdmin();
+    }
+
+    // Companion compressed custom thumbnails keyed by videoId (Master Gate checks parent visibility)
+    match /videoThumbnails/{videoId} {
+      allow get: if isValidShortId(videoId)
+        && (
+          isAdmin()
+          || (
+            exists(/databases/$(database)/documents/videos/$(videoId))
+            && get(/databases/$(database)/documents/videos/$(videoId)).data.visible == true
+          )
+        );
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidShortId(videoId)
+        && isValidVideoThumbnail(incoming())
+        && incoming().videoId == videoId
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/videos/$(videoId));
+      allow update: if isValidVideoThumbnail(incoming())
+        && isVerifiedUser()
+        && isValidShortId(videoId)
+        && incoming().videoId == existing().videoId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['dataUrl', 'updatedAt'])
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/videos/$(videoId));
+      allow delete: if isVerifiedUser()
+        && isValidShortId(videoId)
+        && isAdmin();
+    }
+
+    // Inbound contact messages (PII isolated strictly to verified admins)
+    match /messages/{messageId} {
+      allow get: if isValidShortId(messageId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidShortId(messageId)
+        && isValidMessage(incoming())
+        && incoming().id == messageId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          // Public visitor message submission (must start unread, unarchived, no replies)
+          (
+            incoming().read == false
+            && incoming().archived == false
+            && incoming().replies.size() == 0
+          )
+          ||
+          // Admin backup restore
+          isAdmin()
+        );
+      allow update: if isValidMessage(incoming())
+        && isVerifiedUser()
+        && isValidShortId(messageId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'archived', 'replies', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerifiedUser()
+        && isValidShortId(messageId)
+        && isAdmin();
+    }
+
+    // Authorized administrator registry (PII isolated strictly to verified admins)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().id == adminId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidAdminUser(incoming())
+        && isVerifiedUser()
+        && isValidId(adminId)
+        && incoming().id == existing().id
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'role', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerifiedUser()
+        && isValidId(adminId)
+        && adminId != request.auth.uid
+        && !(request.auth.token.email is string && adminId == emailToDocId(request.auth.token.email))
+        && isAdmin();
+    }
+  }
+}
