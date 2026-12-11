@@ -1,0 +1,30 @@
+{
+  "name": "سودان تيوب — واجهة المحتوى السوداني المفيد والترفيهي",
+  "short_name": "سودان تيوب",
+  "description": "منصة رقمية سودانية تجمع أفضل الوثائقيات الثقافية، البرامج التعليمية، والمنوعات الهادفة مع لوحة تحكم متكاملة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0f14",
+  "theme_color": "#007A3D",
+  "icons": [
+    {
+      "src": "/favicon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

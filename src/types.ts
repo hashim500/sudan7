@@ -1,0 +1,83 @@
+export type ThemeMode = 'dark' | 'light';
+
+export type ViewMode =
+  | 'home'
+  | 'browse'
+  | 'category'
+  | 'popular'
+  | 'watch'
+  | 'contact'
+  | 'admin-login'
+  | 'admin-dashboard';
+
+export interface SiteSettings {
+  siteName: string;
+  tagline: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  aboutText: string;
+  copyrightText: string;
+  privacyPolicy: string;
+  termsOfUse: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  order: number;
+}
+
+export interface VideoItem {
+  id: string;
+  youtubeId: string;
+  youtubeUrl: string;
+  title: string;
+  description: string;
+  categoryId: string;
+  keywords: string;
+  featured: boolean;
+  visible: boolean;
+  order: number;
+  views: number;
+  publishedAt: string;
+  customThumbnail: string;
+}
+
+export interface MessageReply {
+  by: string;
+  text: string;
+  at: string;
+}
+
+export interface ContactMessage {
+  id: string;
+  senderName: string;
+  contactInfo: string;
+  subject: string;
+  body: string;
+  read: boolean;
+  archived: boolean;
+  replies: MessageReply[];
+  createdAt: string;
+}
+
+export interface AdminProfile {
+  id: string;
+  email?: string;
+  username: string;
+  role: string;
+  createdAt?: string;
+}
+
+export interface ToastState {
+  message: string;
+  type: 'success' | 'error';
+}
+
+export interface BackupPayload {
+  exportedAt?: string;
+  settings?: Partial<SiteSettings>;
+  categories?: Category[];
+  videos?: VideoItem[];
+  messages?: ContactMessage[];
+}
