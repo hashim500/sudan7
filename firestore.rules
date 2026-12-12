@@ -195,6 +195,49 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPlaylist(data) {
+      return data.keys().hasAll([
+          'id', 'playlistId', 'playlistUrl', 'coverVideoId', 'title', 'description',
+          'categoryId', 'keywords', 'featured', 'visible', 'order',
+          'views', 'publishedAt', 'customThumbnail', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'playlistId', 'playlistUrl', 'coverVideoId', 'title', 'description',
+          'categoryId', 'keywords', 'featured', 'visible', 'order',
+          'views', 'publishedAt', 'customThumbnail', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.id)
+        && data.playlistId is string && data.playlistId.size() >= 10 && data.playlistId.size() <= 64
+        && data.playlistId.matches('^[a-zA-Z0-9_\\-]{10,64}$')
+        && data.playlistUrl is string && data.playlistUrl.size() <= 200
+        && data.playlistUrl.matches('^https://www\\.youtube\\.com/playlist\\?list=[a-zA-Z0-9_\\-]{10,64}$')
+        && data.coverVideoId is string && data.coverVideoId.size() <= 11
+        && (data.coverVideoId == '' || data.coverVideoId.matches('^[a-zA-Z0-9_\\-]{11}$'))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.description is string && data.description.size() <= 4000
+        && isValidShortId(data.categoryId)
+        && data.keywords is string && data.keywords.size() <= 500
+        && data.featured is bool
+        && data.visible is bool
+        && data.order is int && data.order >= 1 && data.order <= 9999
+        && data.views is int && data.views >= 0
+        && data.publishedAt is string && data.publishedAt.size() <= 40
+        && isSafeThumbnailRef(data.customThumbnail)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlaylistThumbnail(data) {
+      return data.keys().hasAll(['playlistDocId', 'dataUrl', 'updatedAt'])
+        && data.keys().hasOnly(['playlistDocId', 'dataUrl', 'updatedAt'])
+        && isValidShortId(data.playlistDocId)
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 32
+        && data.dataUrl.size() <= 300000
+        && data.dataUrl[0:32].matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/]+$')
+        && data.updatedAt is timestamp;
+    }
+
     // =====================================================
     // Phase 4 & 6: Final Production Collection Rules
     // =====================================================
@@ -316,6 +359,80 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/videos/$(videoId));
       allow delete: if isVerifiedUser()
         && isValidShortId(videoId)
+        && isAdmin();
+    }
+
+    // Full YouTube playlist catalog (public sees visible == true only; admins manage all)
+    match /playlists/{playlistDocId} {
+      allow get: if isValidShortId(playlistDocId)
+        && (existing().visible == true || isAdmin());
+      allow list: if resource.data.visible == true || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidShortId(playlistDocId)
+        && isValidPlaylist(incoming())
+        && incoming().id == playlistDocId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/categories/$(incoming().categoryId));
+      allow update: if isValidPlaylist(incoming())
+        && isValidShortId(playlistDocId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action 1: Verified admin updates playlist metadata
+          (
+            isVerifiedUser()
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'playlistId', 'playlistUrl', 'coverVideoId', 'title', 'description',
+              'categoryId', 'keywords', 'featured', 'visible',
+              'order', 'views', 'publishedAt', 'customThumbnail', 'updatedAt'
+            ])
+            && isAdmin()
+            && existsAfter(/databases/$(database)/documents/categories/$(incoming().categoryId))
+          )
+          ||
+          // Action 2: Increment view counter by exactly +1 on a public visible playlist
+          (
+            existing().visible == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['views'])
+            && incoming().views == existing().views + 1
+          )
+        );
+      allow delete: if isVerifiedUser()
+        && isValidShortId(playlistDocId)
+        && isAdmin();
+    }
+
+    // Companion compressed custom thumbnails for playlists keyed by playlistDocId
+    match /playlistThumbnails/{playlistDocId} {
+      allow get: if isValidShortId(playlistDocId)
+        && (
+          isAdmin()
+          || (
+            exists(/databases/$(database)/documents/playlists/$(playlistDocId))
+            && get(/databases/$(database)/documents/playlists/$(playlistDocId)).data.visible == true
+          )
+        );
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidShortId(playlistDocId)
+        && isValidPlaylistThumbnail(incoming())
+        && incoming().playlistDocId == playlistDocId
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/playlists/$(playlistDocId));
+      allow update: if isValidPlaylistThumbnail(incoming())
+        && isVerifiedUser()
+        && isValidShortId(playlistDocId)
+        && incoming().playlistDocId == existing().playlistDocId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['dataUrl', 'updatedAt'])
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/playlists/$(playlistDocId));
+      allow delete: if isVerifiedUser()
+        && isValidShortId(playlistDocId)
         && isAdmin();
     }
 

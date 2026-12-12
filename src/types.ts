@@ -5,7 +5,9 @@ export type ViewMode =
   | 'browse'
   | 'category'
   | 'popular'
+  | 'playlists'
   | 'watch'
+  | 'watch-playlist'
   | 'contact'
   | 'admin-login'
   | 'admin-dashboard';
@@ -31,6 +33,23 @@ export interface VideoItem {
   id: string;
   youtubeId: string;
   youtubeUrl: string;
+  title: string;
+  description: string;
+  categoryId: string;
+  keywords: string;
+  featured: boolean;
+  visible: boolean;
+  order: number;
+  views: number;
+  publishedAt: string;
+  customThumbnail: string;
+}
+
+export interface PlaylistItem {
+  id: string;
+  playlistId: string;
+  playlistUrl: string;
+  coverVideoId: string;
   title: string;
   description: string;
   categoryId: string;
@@ -79,5 +98,6 @@ export interface BackupPayload {
   settings?: Partial<SiteSettings>;
   categories?: Category[];
   videos?: VideoItem[];
+  playlists?: PlaylistItem[];
   messages?: ContactMessage[];
 }

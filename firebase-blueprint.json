@@ -348,6 +348,143 @@
         }
       },
       "required": ["id", "email", "username", "role", "createdAt", "updatedAt"]
+    },
+    "PlaylistItem": {
+      "title": "PlaylistItem",
+      "description": "Published or hidden full YouTube playlist record managed by administrators so visitors can watch entire playlists inside SudanTube.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document identifier matching path wildcard.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playlistId": {
+          "type": "string",
+          "description": "YouTube playlist list identifier.",
+          "minLength": 10,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]{10,64}$"
+        },
+        "playlistUrl": {
+          "type": "string",
+          "description": "Canonical YouTube playlist URL.",
+          "maxLength": 200,
+          "pattern": "^https://www\\.youtube\\.com/playlist\\?list=[a-zA-Z0-9_\\-]{10,64}$"
+        },
+        "coverVideoId": {
+          "type": "string",
+          "description": "Optional 11-character YouTube video ID used for cover thumbnail fallback.",
+          "maxLength": 11,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]{11}$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Playlist display title.",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "description": {
+          "type": "string",
+          "description": "Playlist synopsis shown on the watch page.",
+          "maxLength": 4000
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Foreign key referencing /categories/{categoryId}.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "keywords": {
+          "type": "string",
+          "description": "Comma-separated search keywords.",
+          "maxLength": 500
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the playlist is highlighted in featured sections."
+        },
+        "visible": {
+          "type": "boolean",
+          "description": "Whether public visitors can view the playlist."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Ascending display priority (1 to 9999)."
+        },
+        "views": {
+          "type": "integer",
+          "description": "Total recorded playlist views (>= 0)."
+        },
+        "publishedAt": {
+          "type": "string",
+          "description": "ISO publication timestamp displayed to visitors.",
+          "maxLength": 40
+        },
+        "customThumbnail": {
+          "type": "string",
+          "description": "Empty string, 'firestore-thumb' pointer, local /assets path, or safe http(s) URL.",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "id",
+        "playlistId",
+        "playlistUrl",
+        "coverVideoId",
+        "title",
+        "description",
+        "categoryId",
+        "keywords",
+        "featured",
+        "visible",
+        "order",
+        "views",
+        "publishedAt",
+        "customThumbnail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlaylistThumbnail": {
+      "title": "PlaylistThumbnail",
+      "description": "Separate compressed custom raster thumbnail associated with a PlaylistItem.",
+      "type": "object",
+      "properties": {
+        "playlistDocId": {
+          "type": "string",
+          "description": "Parent playlist document identifier matching /playlists/{playlistDocId}.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dataUrl": {
+          "type": "string",
+          "description": "Compressed base64 raster image data URL (PNG, JPEG, or WebP, max 300000 chars).",
+          "minLength": 22,
+          "maxLength": 300000,
+          "pattern": "^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the thumbnail was stored."
+        }
+      },
+      "required": ["playlistDocId", "dataUrl", "updatedAt"]
     }
   },
   "firestore": {
@@ -366,6 +503,14 @@
     "/videoThumbnails/{videoId}": {
       "schema": { "$ref": "#/entities/VideoThumbnail" },
       "description": "Compressed custom raster thumbnails keyed by parent video ID to keep video documents compact."
+    },
+    "/playlists/{playlistDocId}": {
+      "schema": { "$ref": "#/entities/PlaylistItem" },
+      "description": "Full playlist catalog. Public callers may read only visible playlists; verified admins manage all playlists."
+    },
+    "/playlistThumbnails/{playlistDocId}": {
+      "schema": { "$ref": "#/entities/PlaylistThumbnail" },
+      "description": "Compressed custom raster thumbnails keyed by parent playlist document ID."
     },
     "/messages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },

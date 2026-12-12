@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { getVideoThumbnail } from '../services/api.ts';
+import { getPlaylistThumbnail, getVideoThumbnail } from '../services/api.ts';
 import {
   FIRESTORE_THUMB_MARKER,
   getYouTubeThumbnails,
@@ -10,19 +10,23 @@ interface SmartThumbnailProps {
   video?: {
     id?: string;
     youtubeId?: string;
+    coverVideoId?: string;
     customThumbnail?: string;
     title?: string;
   };
+  thumbCollection?: 'videoThumbnails' | 'playlistThumbnails';
   className?: string;
   priority?: boolean;
 }
 
 export function SmartThumbnail({
   video,
+  thumbCollection = 'videoThumbnails',
   className = '',
   priority = false,
 }: SmartThumbnailProps) {
-  const thumbs = getYouTubeThumbnails(video?.youtubeId);
+  const effectiveYoutubeId = video?.youtubeId || video?.coverVideoId;
+  const thumbs = getYouTubeThumbnails(effectiveYoutubeId);
   const rawCustom = video?.customThumbnail?.trim() || '';
   const isStoredInDb = rawCustom === FIRESTORE_THUMB_MARKER && Boolean(video?.id);
   const safeInlineCustom = isSafeImageSrc(rawCustom) ? rawCustom : '';
@@ -35,7 +39,11 @@ export function SmartThumbnail({
     setFallbackStep(0);
 
     if (isStoredInDb && video?.id) {
-      getVideoThumbnail(video.id).then((dataUrl) => {
+      const loader =
+        thumbCollection === 'playlistThumbnails'
+          ? getPlaylistThumbnail
+          : getVideoThumbnail;
+      loader(video.id).then((dataUrl) => {
         if (!active) return;
         if (dataUrl && isSafeImageSrc(dataUrl)) {
           setImgSrc(dataUrl);
@@ -50,7 +58,14 @@ export function SmartThumbnail({
     return () => {
       active = false;
     };
-  }, [video?.id, video?.youtubeId, isStoredInDb, safeInlineCustom, thumbs.hq]);
+  }, [
+    video?.id,
+    effectiveYoutubeId,
+    thumbCollection,
+    isStoredInDb,
+    safeInlineCustom,
+    thumbs.hq,
+  ]);
 
   const handleError = () => {
     if (fallbackStep === 0 && thumbs.mq) {

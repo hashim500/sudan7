@@ -50,21 +50,24 @@ for (const helper of [
   'isValidCategory',
   'isValidVideo',
   'isValidVideoThumbnail',
+  'isValidPlaylist',
+  'isValidPlaylistThumbnail',
   'isValidMessage',
   'isValidAdminUser',
 ]) {
   assert.ok(rules.includes(`function ${helper}(data)`), `Missing helper ${helper}`);
 }
 
-// 5. Hidden videos blocked for non-admins on get and list
+// 5. Hidden videos and playlists blocked for non-admins on get and list
 assert.ok(
   rules.includes('allow list: if resource.data.visible == true || isAdmin();'),
-  'Video list must enforce visible == true for non-admins'
+  'Video & playlist list must enforce visible == true for non-admins'
 );
 assert.ok(
   rules.includes('exists(/databases/$(database)/documents/videos/$(videoId))') &&
+    rules.includes('exists(/databases/$(database)/documents/playlists/$(playlistDocId))') &&
     rules.includes('.data.visible == true'),
-  'Video thumbnail get must enforce parent video visibility'
+  'Video and playlist thumbnail get must enforce parent visibility'
 );
 
 // 6 & 7. PII isolation for messages and admins

@@ -44,20 +44,25 @@ import type {
   Category,
   ContactMessage,
   MessageReply,
+  PlaylistItem,
   SiteSettings,
   VideoItem,
 } from '../types.ts';
 import {
   extractYouTubeId,
+  extractYouTubePlaylistId,
   FIRESTORE_THUMB_MARKER,
 } from '../utils/youtube.ts';
 
 const VIEW_DEDUPE_KEY = 'sudantube_view_dedupe_v1';
+const PLAYLIST_VIEW_DEDUPE_KEY = 'sudantube_playlist_view_dedupe_v1';
 const SAFE_DATA_URL_RE =
   /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
 const SAFE_SHORT_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 
 const thumbnailCache = new Map<string, string>();
+const playlistThumbnailCache = new Map<string, string>();
+const episodeTitleCache = new Map<string, string>();
 let isDatabaseSeeded = false;
 let pendingSeedPromise: Promise<void> | null = null;
 
@@ -193,6 +198,38 @@ function docToVideo(raw: Record<string, unknown>, id: string): VideoItem {
       typeof raw.youtubeUrl === 'string'
         ? raw.youtubeUrl
         : `https://www.youtube.com/watch?v=${ytId}`,
+    title: typeof raw.title === 'string' ? raw.title : '',
+    description: typeof raw.description === 'string' ? raw.description : '',
+    categoryId: typeof raw.categoryId === 'string' ? raw.categoryId : 'cat-edu',
+    keywords: typeof raw.keywords === 'string' ? raw.keywords : '',
+    featured: Boolean(raw.featured),
+    visible: raw.visible !== false,
+    order: clampOrder(raw.order, 99, 9999),
+    views: Math.max(0, Math.round(Number(raw.views) || 0)),
+    publishedAt: toSafeIso(raw.publishedAt),
+    customThumbnail:
+      typeof raw.customThumbnail === 'string' ? raw.customThumbnail : '',
+  };
+}
+
+function docToPlaylist(
+  raw: Record<string, unknown>,
+  id: string
+): PlaylistItem {
+  const plId = typeof raw.playlistId === 'string' ? raw.playlistId : '';
+  const coverId =
+    typeof raw.coverVideoId === 'string' &&
+    /^[a-zA-Z0-9_-]{11}$/.test(raw.coverVideoId)
+      ? raw.coverVideoId
+      : '';
+  return {
+    id,
+    playlistId: plId,
+    playlistUrl:
+      typeof raw.playlistUrl === 'string'
+        ? raw.playlistUrl
+        : `https://www.youtube.com/playlist?list=${plId}`,
+    coverVideoId: coverId,
     title: typeof raw.title === 'string' ? raw.title : '',
     description: typeof raw.description === 'string' ? raw.description : '',
     categoryId: typeof raw.categoryId === 'string' ? raw.categoryId : 'cat-edu',
@@ -368,6 +405,70 @@ export function setCachedThumbnail(videoId: string, dataUrl: string): void {
   }
 }
 
+export async function getPlaylistThumbnail(
+  playlistDocId: string
+): Promise<string> {
+  if (!playlistDocId || !SAFE_SHORT_ID_RE.test(playlistDocId)) return '';
+  if (playlistThumbnailCache.has(playlistDocId)) {
+    return playlistThumbnailCache.get(playlistDocId) || '';
+  }
+  try {
+    const snap = await getDoc(doc(db, 'playlistThumbnails', playlistDocId));
+    if (!snap.exists()) return '';
+    const dataUrl = String(snap.data().dataUrl || '');
+    if (SAFE_DATA_URL_RE.test(dataUrl)) {
+      playlistThumbnailCache.set(playlistDocId, dataUrl);
+      return dataUrl;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+export function setCachedPlaylistThumbnail(
+  playlistDocId: string,
+  dataUrl: string
+): void {
+  if (dataUrl) {
+    playlistThumbnailCache.set(playlistDocId, dataUrl);
+  } else {
+    playlistThumbnailCache.delete(playlistDocId);
+  }
+}
+
+export async function fetchYouTubeEpisodeTitle(
+  youtubeId: string
+): Promise<string> {
+  const cleanId = extractYouTubeId(youtubeId);
+  if (!cleanId) return '';
+  if (episodeTitleCache.has(cleanId)) {
+    return episodeTitleCache.get(cleanId) || '';
+  }
+  const watchUrl = `https://www.youtube.com/watch?v=${cleanId}`;
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 6000);
+  try {
+    const resp = await fetch(
+      `https://noembed.com/embed?url=${encodeURIComponent(watchUrl)}`,
+      { signal: controller.signal }
+    );
+    if (resp.ok) {
+      const data = (await resp.json()) as { title?: string; error?: string };
+      if (!data.error && typeof data.title === 'string' && data.title.trim()) {
+        const cleanTitle = data.title.trim().slice(0, 200);
+        episodeTitleCache.set(cleanId, cleanTitle);
+        return cleanTitle;
+      }
+    }
+  } catch {
+    // ignore transient network failure
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+  return '';
+}
+
 export async function resolveAdminProfile(
   user: User | null
 ): Promise<AdminProfile | null> {
@@ -517,12 +618,14 @@ export interface BootstrapResponse {
   settings: SiteSettings;
   categories: Category[];
   videos: VideoItem[];
+  playlists: PlaylistItem[];
 }
 
 export interface DashboardResponse {
   settings: SiteSettings;
   categories: Category[];
   videos: VideoItem[];
+  playlists: PlaylistItem[];
   messages: ContactMessage[];
   admins: AdminProfile[];
 }
@@ -599,6 +702,7 @@ export const api = {
         settings: INITIAL_SETTINGS,
         categories: INITIAL_CATEGORIES,
         videos: INITIAL_VIDEOS.filter((v) => v.visible !== false),
+        playlists: [],
       };
     }
 
@@ -633,14 +737,30 @@ export const api = {
       handleFirestoreError(err, OperationType.LIST, 'videos');
     }
 
+    let playlistsSnap;
+    try {
+      playlistsSnap = await getDocs(
+        query(
+          collection(db, 'playlists'),
+          where('visible', '==', true),
+          limit(200)
+        )
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, 'playlists');
+    }
+
     const categories = catsSnap.docs
       .map((d) => docToCategory(d.data(), d.id))
       .sort((a, b) => a.order - b.order);
     const videos = vidsSnap.docs
       .map((d) => docToVideo(d.data(), d.id))
       .sort((a, b) => a.order - b.order);
+    const playlists = playlistsSnap.docs
+      .map((d) => docToPlaylist(d.data(), d.id))
+      .sort((a, b) => a.order - b.order);
 
-    return { settings, categories, videos };
+    return { settings, categories, videos, playlists };
   },
 
   async getDashboard(currentAdmin?: AdminProfile): Promise<DashboardResponse> {
@@ -659,29 +779,38 @@ export const api = {
       );
     }
 
-    const [settingsSnap, catsSnap, vidsSnap, msgsSnap, adminsSnap] =
-      await Promise.all([
-        getDoc(doc(db, 'settings', 'main')).catch((err) =>
-          handleFirestoreError(err, OperationType.GET, 'settings/main')
-        ),
-        getDocs(query(collection(db, 'categories'), limit(100))).catch((err) =>
-          handleFirestoreError(err, OperationType.LIST, 'categories')
-        ),
-        getDocs(query(collection(db, 'videos'), limit(300))).catch((err) =>
-          handleFirestoreError(err, OperationType.LIST, 'videos')
-        ),
-        getDocs(query(collection(db, 'messages'), limit(200))).catch((err) =>
-          handleFirestoreError(err, OperationType.LIST, 'messages')
-        ),
-        getDocs(query(collection(db, 'admins'), limit(100))).catch((err) =>
-          handleFirestoreError(err, OperationType.LIST, 'admins')
-        ),
-      ]).catch((err) => {
-        throw toFriendlyUserError(
-          err,
-          'تعذر تحميل بيانات لوحة التحكم من قاعدة البيانات.'
-        );
-      });
+    const [
+      settingsSnap,
+      catsSnap,
+      vidsSnap,
+      playlistsSnap,
+      msgsSnap,
+      adminsSnap,
+    ] = await Promise.all([
+      getDoc(doc(db, 'settings', 'main')).catch((err) =>
+        handleFirestoreError(err, OperationType.GET, 'settings/main')
+      ),
+      getDocs(query(collection(db, 'categories'), limit(100))).catch((err) =>
+        handleFirestoreError(err, OperationType.LIST, 'categories')
+      ),
+      getDocs(query(collection(db, 'videos'), limit(300))).catch((err) =>
+        handleFirestoreError(err, OperationType.LIST, 'videos')
+      ),
+      getDocs(query(collection(db, 'playlists'), limit(200))).catch((err) =>
+        handleFirestoreError(err, OperationType.LIST, 'playlists')
+      ),
+      getDocs(query(collection(db, 'messages'), limit(200))).catch((err) =>
+        handleFirestoreError(err, OperationType.LIST, 'messages')
+      ),
+      getDocs(query(collection(db, 'admins'), limit(100))).catch((err) =>
+        handleFirestoreError(err, OperationType.LIST, 'admins')
+      ),
+    ]).catch((err) => {
+      throw toFriendlyUserError(
+        err,
+        'تعذر تحميل بيانات لوحة التحكم من قاعدة البيانات.'
+      );
+    });
 
     const settings = settingsSnap.exists()
       ? sanitizeSettingsInput(settingsSnap.data() as Partial<SiteSettings>)
@@ -692,6 +821,9 @@ export const api = {
       .sort((a, b) => a.order - b.order);
     const videos = vidsSnap.docs
       .map((d) => docToVideo(d.data(), d.id))
+      .sort((a, b) => a.order - b.order);
+    const playlists = playlistsSnap.docs
+      .map((d) => docToPlaylist(d.data(), d.id))
       .sort((a, b) => a.order - b.order);
     const messages = msgsSnap.docs
       .map((d) => docToMessage(d.data(), d.id))
@@ -712,7 +844,7 @@ export const api = {
       admins.unshift(activeAdmin);
     }
 
-    return { settings, categories, videos, messages, admins };
+    return { settings, categories, videos, playlists, messages, admins };
   },
 
   async recordView(videoId: string): Promise<void> {
@@ -734,6 +866,28 @@ export const api = {
       });
     } catch {
       // View counter increments fail silently without disrupting video playback
+    }
+  },
+
+  async recordPlaylistView(playlistDocId: string): Promise<void> {
+    if (!isDatabaseSeeded || !SAFE_SHORT_ID_RE.test(playlistDocId)) return;
+    try {
+      const now = Date.now();
+      const raw = window.localStorage.getItem(PLAYLIST_VIEW_DEDUPE_KEY);
+      const map: Record<string, number> = raw ? JSON.parse(raw) : {};
+      if (map[playlistDocId] && now - map[playlistDocId] < 60_000) return;
+      map[playlistDocId] = now;
+      window.localStorage.setItem(PLAYLIST_VIEW_DEDUPE_KEY, JSON.stringify(map));
+    } catch {
+      // ignore localStorage failures
+    }
+
+    try {
+      await updateDoc(doc(db, 'playlists', playlistDocId), {
+        views: increment(1),
+      });
+    } catch {
+      // View counter increments fail silently without disrupting playback
     }
   },
 
@@ -1026,6 +1180,245 @@ export const api = {
     }
   },
 
+  async createPlaylist(
+    payload: Partial<PlaylistItem>
+  ): Promise<{ playlist: PlaylistItem }> {
+    const cleanPlaylistId = extractYouTubePlaylistId(
+      String(payload.playlistId || payload.playlistUrl || '')
+    );
+    const title = typeof payload.title === 'string' ? payload.title.trim() : '';
+    if (!cleanPlaylistId || !title) {
+      throw new Error('يرجى توفير رابط قائمة تشغيل YouTube صالح وعنوان للقائمة.');
+    }
+
+    const rawCoverCandidate =
+      payload.coverVideoId ||
+      (payload.playlistUrl &&
+      (payload.playlistUrl.includes('v=') ||
+        payload.playlistUrl.includes('youtu.be/'))
+        ? payload.playlistUrl
+        : '');
+    const coverVideoId = extractYouTubeId(String(rawCoverCandidate || '')) || '';
+
+    const categoryId =
+      typeof payload.categoryId === 'string' &&
+      SAFE_SHORT_ID_RE.test(payload.categoryId)
+        ? payload.categoryId
+        : 'cat-edu';
+    const thumb = parseCustomThumbnail(payload.customThumbnail || '');
+    const id = makeShortId('pl');
+    const publishedAt = new Date().toISOString();
+
+    const playlist: PlaylistItem = {
+      id,
+      playlistId: cleanPlaylistId,
+      playlistUrl: `https://www.youtube.com/playlist?list=${cleanPlaylistId}`,
+      coverVideoId,
+      title: title.slice(0, 240),
+      description:
+        typeof payload.description === 'string'
+          ? payload.description.trim().slice(0, 4000)
+          : '',
+      categoryId,
+      keywords:
+        typeof payload.keywords === 'string'
+          ? payload.keywords.trim().slice(0, 500)
+          : '',
+      featured: Boolean(payload.featured),
+      visible: payload.visible !== false,
+      order: clampOrder(payload.order, 99, 9999),
+      views: Math.max(0, Math.round(Number(payload.views) || 0)),
+      publishedAt,
+      customThumbnail: thumb.refValue,
+    };
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'playlists', id), {
+      ...playlist,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    if (thumb.dataUrl) {
+      batch.set(doc(db, 'playlistThumbnails', id), {
+        playlistDocId: id,
+        dataUrl: thumb.dataUrl,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    try {
+      await batch.commit();
+      isDatabaseSeeded = true;
+      if (thumb.dataUrl) {
+        setCachedPlaylistThumbnail(id, thumb.dataUrl);
+      }
+      return { playlist };
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.CREATE, `playlists/${id}`);
+      } catch (wrapped) {
+        throw toFriendlyUserError(
+          wrapped,
+          'تعذر حفظ قائمة التشغيل في قاعدة البيانات.'
+        );
+      }
+    }
+  },
+
+  async updatePlaylist(
+    id: string,
+    patch: Partial<PlaylistItem>,
+    existingPlaylist?: PlaylistItem
+  ): Promise<{ playlist: PlaylistItem }> {
+    if (!SAFE_SHORT_ID_RE.test(id)) {
+      throw new Error('معرف قائمة التشغيل غير صالح.');
+    }
+    const plRef = doc(db, 'playlists', id);
+    let current = existingPlaylist;
+    if (!current) {
+      const snap = await getDoc(plRef).catch((err) =>
+        handleFirestoreError(err, OperationType.GET, `playlists/${id}`)
+      );
+      if (!snap.exists()) {
+        throw new Error('قائمة التشغيل غير موجودة.');
+      }
+      current = docToPlaylist(snap.data(), snap.id);
+    }
+
+    let cleanPlaylistId = current.playlistId;
+    if (patch.playlistId || patch.playlistUrl) {
+      const parsed = extractYouTubePlaylistId(
+        String(patch.playlistId || patch.playlistUrl)
+      );
+      if (!parsed) throw new Error('معرف قائمة تشغيل YouTube غير صالح.');
+      cleanPlaylistId = parsed;
+    }
+
+    let coverVideoId = current.coverVideoId;
+    if (patch.coverVideoId !== undefined) {
+      const trimmedCover = String(patch.coverVideoId || '').trim();
+      if (!trimmedCover) {
+        coverVideoId = '';
+      } else {
+        const extracted = extractYouTubeId(trimmedCover);
+        if (!extracted) throw new Error('معرف فيديو الغلاف غير صالح.');
+        coverVideoId = extracted;
+      }
+    }
+
+    let thumbRef = current.customThumbnail;
+    let newThumbDataUrl: string | null = null;
+    let removeOldThumbDoc = false;
+    if (patch.customThumbnail !== undefined) {
+      const parsedThumb = parseCustomThumbnail(patch.customThumbnail);
+      thumbRef = parsedThumb.refValue;
+      newThumbDataUrl = parsedThumb.dataUrl;
+      if (
+        current.customThumbnail === FIRESTORE_THUMB_MARKER &&
+        thumbRef !== FIRESTORE_THUMB_MARKER
+      ) {
+        removeOldThumbDoc = true;
+      }
+    }
+
+    const updated: PlaylistItem = {
+      ...current,
+      playlistId: cleanPlaylistId,
+      playlistUrl: `https://www.youtube.com/playlist?list=${cleanPlaylistId}`,
+      coverVideoId,
+      title:
+        typeof patch.title === 'string' && patch.title.trim()
+          ? patch.title.trim().slice(0, 240)
+          : current.title,
+      description:
+        typeof patch.description === 'string'
+          ? patch.description.trim().slice(0, 4000)
+          : current.description,
+      categoryId:
+        typeof patch.categoryId === 'string' &&
+        SAFE_SHORT_ID_RE.test(patch.categoryId)
+          ? patch.categoryId
+          : current.categoryId,
+      keywords:
+        typeof patch.keywords === 'string'
+          ? patch.keywords.trim().slice(0, 500)
+          : current.keywords,
+      featured:
+        typeof patch.featured === 'boolean' ? patch.featured : current.featured,
+      visible:
+        typeof patch.visible === 'boolean' ? patch.visible : current.visible,
+      order:
+        patch.order !== undefined
+          ? clampOrder(patch.order, current.order, 9999)
+          : current.order,
+      customThumbnail: thumbRef,
+    };
+
+    const batch = writeBatch(db);
+    batch.update(plRef, {
+      playlistId: updated.playlistId,
+      playlistUrl: updated.playlistUrl,
+      coverVideoId: updated.coverVideoId,
+      title: updated.title,
+      description: updated.description,
+      categoryId: updated.categoryId,
+      keywords: updated.keywords,
+      featured: updated.featured,
+      visible: updated.visible,
+      order: updated.order,
+      views: updated.views,
+      publishedAt: updated.publishedAt,
+      customThumbnail: updated.customThumbnail,
+      updatedAt: serverTimestamp(),
+    });
+
+    if (newThumbDataUrl) {
+      batch.set(doc(db, 'playlistThumbnails', id), {
+        playlistDocId: id,
+        dataUrl: newThumbDataUrl,
+        updatedAt: serverTimestamp(),
+      });
+    } else if (removeOldThumbDoc) {
+      batch.delete(doc(db, 'playlistThumbnails', id));
+    }
+
+    try {
+      await batch.commit();
+      if (newThumbDataUrl) {
+        setCachedPlaylistThumbnail(id, newThumbDataUrl);
+      } else if (removeOldThumbDoc) {
+        setCachedPlaylistThumbnail(id, '');
+      }
+      return { playlist: updated };
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `playlists/${id}`);
+      } catch (wrapped) {
+        throw toFriendlyUserError(wrapped, 'تعذر تحديث قائمة التشغيل.');
+      }
+    }
+  },
+
+  async deletePlaylist(id: string): Promise<{ ok: boolean }> {
+    if (!SAFE_SHORT_ID_RE.test(id)) {
+      throw new Error('معرف قائمة التشغيل غير صالح.');
+    }
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'playlists', id));
+    batch.delete(doc(db, 'playlistThumbnails', id));
+    try {
+      await batch.commit();
+      setCachedPlaylistThumbnail(id, '');
+      return { ok: true };
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.DELETE, `playlists/${id}`);
+      } catch (wrapped) {
+        throw toFriendlyUserError(wrapped, 'تعذر حذف قائمة التشغيل.');
+      }
+    }
+  },
+
   async createCategory(payload: {
     name: string;
     order: number;
@@ -1095,8 +1488,9 @@ export const api = {
   async deleteCategory(
     id: string,
     allCategories: Category[],
-    allVideos: VideoItem[]
-  ): Promise<{ ok: boolean; videos: VideoItem[] }> {
+    allVideos: VideoItem[],
+    allPlaylists: PlaylistItem[] = []
+  ): Promise<{ ok: boolean; videos: VideoItem[]; playlists: PlaylistItem[] }> {
     const remaining = allCategories.filter((c) => c.id !== id);
     if (remaining.length < 1) {
       throw new Error('يجب الإبقاء على قسم واحد على الأقل في المنصة.');
@@ -1115,10 +1509,22 @@ export const api = {
       }
       return v;
     });
+    const updatedPlaylists = allPlaylists.map((pl) => {
+      if (pl.categoryId === id) {
+        ops.push((batch) =>
+          batch.update(doc(db, 'playlists', pl.id), {
+            categoryId: fallbackCatId,
+            updatedAt: serverTimestamp(),
+          })
+        );
+        return { ...pl, categoryId: fallbackCatId };
+      }
+      return pl;
+    });
     ops.push((batch) => batch.delete(doc(db, 'categories', id)));
     try {
       await commitBatchedOps(ops);
-      return { ok: true, videos: updatedVideos };
+      return { ok: true, videos: updatedVideos, playlists: updatedPlaylists };
     } catch (err) {
       try {
         handleFirestoreError(err, OperationType.DELETE, `categories/${id}`);
@@ -1252,7 +1658,7 @@ export const api = {
     }
     if (!api.isPasswordAuthUser()) {
       throw new Error(
-        'تم تسجيل دخولك عبر حساب Google، لذا يتم تغيير كلمة المرور مباشرة من إعدادات أمان حسابك في Google.'
+        'لا يمكن تغيير كلمة المرور مباشرة لهذا النوع من الحسابات.'
       );
     }
     if (newPassword.length < 8) {
@@ -1358,18 +1764,34 @@ export const api = {
     );
   },
 
+  async prepareBackupPlaylists(
+    playlists: PlaylistItem[]
+  ): Promise<PlaylistItem[]> {
+    return Promise.all(
+      playlists.map(async (pl) => {
+        if (pl.customThumbnail === FIRESTORE_THUMB_MARKER) {
+          const dataUrl = await getPlaylistThumbnail(pl.id);
+          return { ...pl, customThumbnail: dataUrl || '' };
+        }
+        return pl;
+      })
+    );
+  },
+
   async restoreBackup(
     backup: BackupPayload,
     currentState: {
       settings: SiteSettings;
       categories: Category[];
       videos: VideoItem[];
+      playlists?: PlaylistItem[];
       messages: ContactMessage[];
     }
   ): Promise<{
     settings: SiteSettings;
     categories: Category[];
     videos: VideoItem[];
+    playlists: PlaylistItem[];
     messages: ContactMessage[];
   }> {
     if (!backup || typeof backup !== 'object') {
@@ -1475,6 +1897,85 @@ export const api = {
             : { ...v, categoryId: finalCategories[0].id }
         );
 
+    const existingPlaylists = currentState.playlists || [];
+    const nextPlaylists: PlaylistItem[] = [];
+    const seenPlIds = new Set<string>();
+    const plThumbWrites: { playlistDocId: string; dataUrl: string }[] = [];
+    if (Array.isArray(backup.playlists)) {
+      for (const rawPl of backup.playlists.slice(0, 150)) {
+        const cleanPlaylistId = extractYouTubePlaylistId(
+          String(rawPl?.playlistId || rawPl?.playlistUrl || '')
+        );
+        if (
+          !cleanPlaylistId ||
+          typeof rawPl?.title !== 'string' ||
+          !rawPl.title.trim()
+        ) {
+          continue;
+        }
+        const safeId =
+          typeof rawPl.id === 'string' && SAFE_SHORT_ID_RE.test(rawPl.id)
+            ? rawPl.id
+            : makeShortId('pl');
+        if (seenPlIds.has(safeId)) continue;
+        seenPlIds.add(safeId);
+        const coverVideoId =
+          typeof rawPl.coverVideoId === 'string'
+            ? extractYouTubeId(rawPl.coverVideoId) || ''
+            : '';
+        let refValue = '';
+        try {
+          const parsedThumb = parseCustomThumbnail(
+            rawPl.customThumbnail || ''
+          );
+          if (parsedThumb.dataUrl) {
+            refValue = FIRESTORE_THUMB_MARKER;
+            plThumbWrites.push({
+              playlistDocId: safeId,
+              dataUrl: parsedThumb.dataUrl,
+            });
+          } else if (parsedThumb.refValue !== FIRESTORE_THUMB_MARKER) {
+            refValue = parsedThumb.refValue;
+          }
+        } catch {
+          refValue = '';
+        }
+        nextPlaylists.push({
+          id: safeId,
+          playlistId: cleanPlaylistId,
+          playlistUrl: `https://www.youtube.com/playlist?list=${cleanPlaylistId}`,
+          coverVideoId,
+          title: rawPl.title.trim().slice(0, 240),
+          description:
+            typeof rawPl.description === 'string'
+              ? rawPl.description.trim().slice(0, 4000)
+              : '',
+          categoryId:
+            typeof rawPl.categoryId === 'string' &&
+            finalCategories.some((c) => c.id === rawPl.categoryId)
+              ? rawPl.categoryId
+              : finalCategories[0].id,
+          keywords:
+            typeof rawPl.keywords === 'string'
+              ? rawPl.keywords.trim().slice(0, 500)
+              : '',
+          featured: Boolean(rawPl.featured),
+          visible: rawPl.visible !== false,
+          order: clampOrder(rawPl.order, nextPlaylists.length + 1, 9999),
+          views: Math.max(0, Math.round(Number(rawPl.views) || 0)),
+          publishedAt: toSafeIso(rawPl.publishedAt),
+          customThumbnail: refValue,
+        });
+      }
+    }
+    const finalPlaylists = Array.isArray(backup.playlists)
+      ? nextPlaylists
+      : existingPlaylists.map((pl) =>
+          finalCategories.some((c) => c.id === pl.categoryId)
+            ? pl
+            : { ...pl, categoryId: finalCategories[0].id }
+        );
+
     const ops: BatchOp[] = [];
     ops.push((batch) =>
       batch.set(doc(db, 'settings', 'main'), {
@@ -1560,6 +2061,69 @@ export const api = {
         removedThumbIds.push(oldVid.id);
       }
     }
+
+    const existingPlMap = new Map(existingPlaylists.map((p) => [p.id, p]));
+    const removedPlThumbIds: string[] = [];
+    for (const pl of finalPlaylists) {
+      const plRef = doc(db, 'playlists', pl.id);
+      const prevPl = existingPlMap.get(pl.id);
+      if (prevPl) {
+        ops.push((batch) =>
+          batch.update(plRef, {
+            playlistId: pl.playlistId,
+            playlistUrl: pl.playlistUrl,
+            coverVideoId: pl.coverVideoId,
+            title: pl.title,
+            description: pl.description,
+            categoryId: pl.categoryId,
+            keywords: pl.keywords,
+            featured: pl.featured,
+            visible: pl.visible,
+            order: pl.order,
+            views: pl.views,
+            publishedAt: pl.publishedAt,
+            customThumbnail: pl.customThumbnail,
+            updatedAt: serverTimestamp(),
+          })
+        );
+        if (
+          prevPl.customThumbnail === FIRESTORE_THUMB_MARKER &&
+          pl.customThumbnail !== FIRESTORE_THUMB_MARKER
+        ) {
+          ops.push((batch) =>
+            batch.delete(doc(db, 'playlistThumbnails', pl.id))
+          );
+          removedPlThumbIds.push(pl.id);
+        }
+      } else {
+        ops.push((batch) =>
+          batch.set(plRef, {
+            ...pl,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          })
+        );
+      }
+    }
+    for (const tw of plThumbWrites) {
+      ops.push((batch) =>
+        batch.set(doc(db, 'playlistThumbnails', tw.playlistDocId), {
+          playlistDocId: tw.playlistDocId,
+          dataUrl: tw.dataUrl,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    }
+    for (const oldPl of existingPlaylists) {
+      if (!finalPlaylists.some((p) => p.id === oldPl.id)) {
+        ops.push((batch) => batch.delete(doc(db, 'playlists', oldPl.id)));
+        ops.push((batch) =>
+          batch.delete(doc(db, 'playlistThumbnails', oldPl.id))
+        );
+        removedPlThumbIds.push(oldPl.id);
+      }
+    }
+
     for (const oldCat of currentState.categories) {
       if (!finalCategories.some((c) => c.id === oldCat.id)) {
         ops.push((batch) => batch.delete(doc(db, 'categories', oldCat.id)));
@@ -1575,10 +2139,17 @@ export const api = {
       for (const tw of thumbWrites) {
         setCachedThumbnail(tw.videoId, tw.dataUrl);
       }
+      for (const removedPlId of removedPlThumbIds) {
+        setCachedPlaylistThumbnail(removedPlId, '');
+      }
+      for (const tw of plThumbWrites) {
+        setCachedPlaylistThumbnail(tw.playlistDocId, tw.dataUrl);
+      }
       return {
         settings: nextSettings,
         categories: finalCategories,
         videos: finalVideos,
+        playlists: finalPlaylists,
         messages: currentState.messages,
       };
     } catch (err) {
@@ -1593,10 +2164,12 @@ export const api = {
   async resetDefaults(currentState: {
     categories: Category[];
     videos: VideoItem[];
+    playlists?: PlaylistItem[];
   }): Promise<{
     settings: SiteSettings;
     categories: Category[];
     videos: VideoItem[];
+    playlists: PlaylistItem[];
   }> {
     const ops: BatchOp[] = [];
     ops.push((batch) =>
@@ -1668,6 +2241,14 @@ export const api = {
         ops.push((batch) => batch.delete(doc(db, 'videoThumbnails', oldVid.id)));
       }
     }
+    for (const oldPl of currentState.playlists || []) {
+      ops.push((batch) => batch.delete(doc(db, 'playlists', oldPl.id)));
+      if (oldPl.customThumbnail === FIRESTORE_THUMB_MARKER) {
+        ops.push((batch) =>
+          batch.delete(doc(db, 'playlistThumbnails', oldPl.id))
+        );
+      }
+    }
     for (const oldCat of currentState.categories) {
       if (!initialCatIds.has(oldCat.id)) {
         ops.push((batch) => batch.delete(doc(db, 'categories', oldCat.id)));
@@ -1677,10 +2258,12 @@ export const api = {
       await commitBatchedOps(ops);
       isDatabaseSeeded = true;
       thumbnailCache.clear();
+      playlistThumbnailCache.clear();
       return {
         settings: INITIAL_SETTINGS,
         categories: INITIAL_CATEGORIES,
         videos: INITIAL_VIDEOS,
+        playlists: [],
       };
     } catch (err) {
       try {

@@ -14,6 +14,31 @@ export function extractYouTubeId(input: string): string | null {
   return null;
 }
 
+export function extractYouTubePlaylistId(input: string): string | null {
+  if (!input || typeof input !== 'string') return null;
+  const trimmed = input.trim();
+  if (
+    /^(PL|UU|FL|LL|OLAK5uy_|RD|EL)[a-zA-Z0-9_-]{8,62}$/.test(trimmed) ||
+    (/^[a-zA-Z0-9_-]{12,64}$/.test(trimmed) && !extractYouTubeId(trimmed))
+  ) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    const listParam = parsed.searchParams.get('list')?.trim();
+    if (listParam && /^[a-zA-Z0-9_-]{10,64}$/.test(listParam)) {
+      return listParam;
+    }
+  } catch {
+    // fallback to regex
+  }
+
+  const match = trimmed.match(/[?&]list=([a-zA-Z0-9_-]{10,64})/);
+  if (match && match[1]) return match[1];
+  return null;
+}
+
 export const FIRESTORE_THUMB_MARKER = 'firestore-thumb';
 
 export function isSafeImageSrc(src?: string | null): boolean {

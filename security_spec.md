@@ -33,5 +33,7 @@
 - `/categories/{categoryId}`: Parent taxonomy owned by verified admins (public catalog read).
 - `/videos/{videoId}`: References `/categories/{categoryId}` via `categoryId` (`existsAfter` check on create).
 - `/videoThumbnails/{videoId}`: 1:1 companion document to `/videos/{videoId}` storing optional compressed raster image bytes (`existsAfter` check on write; single-doc `get` only).
+- `/playlists/{playlistDocId}`: Full YouTube playlist entries referencing `/categories/{categoryId}` (`existsAfter` check on create).
+- `/playlistThumbnails/{playlistDocId}`: 1:1 companion document to `/playlists/{playlistDocId}` storing optional compressed raster image bytes (`existsAfter` check on write; single-doc `get` only).
 - `/messages/{messageId}`: Inbound visitor messages containing PII (public constrained `create`, verified-admin-only `read`/`update`/`delete`).
 - `/admins/{adminId}`: Root RBAC trust registry alongside bootstrapped verified owner email (verified-admin-only `read`/`write`, self-delete blocked).

@@ -7,6 +7,7 @@ import {
   Clock,
   Film,
   FolderOpen,
+  ListVideo,
   Mail,
   Menu,
   Moon,
@@ -23,6 +24,7 @@ import {
 import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { AdminLoginPage } from './components/AdminLoginPage.tsx';
 import { ContactPage } from './components/ContactPage.tsx';
+import { PlaylistCard } from './components/PlaylistCard.tsx';
 import { SmartThumbnail } from './components/SmartThumbnail.tsx';
 import { VideoCard } from './components/VideoCard.tsx';
 import { WatchPage } from './components/WatchPage.tsx';
@@ -36,6 +38,7 @@ import type {
   AdminProfile,
   Category,
   ContactMessage,
+  PlaylistItem,
   SiteSettings,
   ThemeMode,
   ToastState,
@@ -59,6 +62,7 @@ export default function App() {
   const [settings, setSettings] = useState<SiteSettings>(INITIAL_SETTINGS);
   const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
   const [videos, setVideos] = useState<VideoItem[]>(INITIAL_VIDEOS);
+  const [playlists, setPlaylists] = useState<PlaylistItem[]>([]);
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [admins, setAdmins] = useState<AdminProfile[]>([]);
   const [loggedAdmin, setLoggedAdmin] = useState<AdminProfile | null>(null);
@@ -69,6 +73,9 @@ export default function App() {
 
   const [activeView, setActiveView] = useState<ViewMode>('home');
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(
+    null
+  );
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [sortMode, setSortMode] = useState<'default' | 'latest' | 'popular'>(
     'default'
@@ -223,6 +230,7 @@ export default function App() {
         setSettings(data.settings);
         setCategories(data.categories);
         setVideos(data.videos);
+        setPlaylists(data.playlists);
       } catch {
         // Fallback smoothly to bundled defaults if offline
       } finally {
@@ -244,6 +252,7 @@ export default function App() {
         const dash = await api.getDashboard(loggedAdmin || undefined);
         if (!active) return;
         setVideos(dash.videos);
+        setPlaylists(dash.playlists);
         setCategories(dash.categories);
         setMessages(dash.messages);
         setSettings(dash.settings);
@@ -264,7 +273,7 @@ export default function App() {
     };
   }, [authReady, loggedAdminId]);
 
-  // Support deep link hashes (#watch=, #category=, #popular, #browse, #contact, #admin)
+  // Support deep link hashes (#watch=, #playlist=, #playlists, #category=, #popular, #browse, #contact, #admin)
   useEffect(() => {
     const syncHash = () => {
       const hash = window.location.hash;
@@ -274,6 +283,15 @@ export default function App() {
           setSelectedVideoId(id);
           setActiveView('watch');
         }
+      } else if (hash.startsWith('#playlist=')) {
+        const id = hash.slice('#playlist='.length).trim();
+        if (id) {
+          setSelectedPlaylistId(id);
+          setActiveView('watch-playlist');
+        }
+      } else if (hash === '#playlists') {
+        setSelectedCategory('all');
+        setActiveView('playlists');
       } else if (hash.startsWith('#category=')) {
         let catId = '';
         try {
@@ -306,6 +324,7 @@ export default function App() {
   const loadAdminDashboardData = async () => {
     const dash = await api.getDashboard();
     setVideos(dash.videos);
+    setPlaylists(dash.playlists);
     setCategories(dash.categories);
     setMessages(dash.messages);
     setSettings(dash.settings);
@@ -363,6 +382,42 @@ export default function App() {
     categories,
   ]);
 
+  const visiblePlaylists = useMemo(
+    () =>
+      playlists
+        .filter((p) => p.visible !== false)
+        .sort((a, b) => (a.order || 999) - (b.order || 999)),
+    [playlists]
+  );
+
+  const filteredPlaylists = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = visiblePlaylists.filter((p) => {
+      const matchesCat =
+        selectedCategory === 'all' || p.categoryId === selectedCategory;
+      const catName = getCategoryName(p.categoryId).toLowerCase();
+      const matchesSearch =
+        !q ||
+        p.title?.toLowerCase().includes(q) ||
+        p.description?.toLowerCase().includes(q) ||
+        p.keywords?.toLowerCase().includes(q) ||
+        catName.includes(q);
+      return matchesCat && matchesSearch;
+    });
+
+    if (sortMode === 'popular') {
+      return [...list].sort((a, b) => (b.views || 0) - (a.views || 0));
+    }
+    if (sortMode === 'latest') {
+      return [...list].sort(
+        (a, b) =>
+          new Date(b.publishedAt || 0).getTime() -
+          new Date(a.publishedAt || 0).getTime()
+      );
+    }
+    return list;
+  }, [visiblePlaylists, selectedCategory, searchQuery, sortMode, categories]);
+
   const featuredVideos = useMemo(
     () => visibleVideos.filter((v) => v.featured),
     [visibleVideos]
@@ -383,6 +438,11 @@ export default function App() {
     [videos, selectedVideoId]
   );
 
+  const currentPlaylist = useMemo(
+    () => playlists.find((p) => p.id === selectedPlaylistId) || null,
+    [playlists, selectedPlaylistId]
+  );
+
   const unreadMessagesCount = useMemo(
     () => messages.filter((m) => !m.read && !m.archived).length,
     [messages]
@@ -398,6 +458,30 @@ export default function App() {
       )
     );
     api.recordView(video.id).catch(() => {});
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenPlaylist = (playlist: PlaylistItem) => {
+    setSelectedPlaylistId(playlist.id);
+    setActiveView('watch-playlist');
+    window.location.hash = `playlist=${playlist.id}`;
+    setPlaylists((prev) =>
+      prev.map((p) =>
+        p.id === playlist.id
+          ? { ...p, views: (Number(p.views) || 0) + 1 }
+          : p
+      )
+    );
+    api.recordPlaylistView(playlist.id).catch(() => {});
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openPlaylistsPage = () => {
+    setSelectedCategory('all');
+    setSearchQuery('');
+    setSortMode('default');
+    setActiveView('playlists');
+    window.location.hash = 'playlists';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -522,7 +606,8 @@ export default function App() {
                     val.trim() &&
                     activeView !== 'browse' &&
                     activeView !== 'category' &&
-                    activeView !== 'popular'
+                    activeView !== 'popular' &&
+                    activeView !== 'playlists'
                   ) {
                     setSelectedCategory('all');
                     setActiveView('browse');
@@ -553,6 +638,17 @@ export default function App() {
                 }`}
               >
                 الرئيسية
+              </button>
+              <button
+                type="button"
+                onClick={openPlaylistsPage}
+                className={`whitespace-nowrap shrink-0 transition-colors hover:text-[#007A3D] dark:hover:text-[#d4a843] ${
+                  activeView === 'playlists' || activeView === 'watch-playlist'
+                    ? 'text-[#007A3D] underline underline-offset-8 dark:text-[#d4a843]'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                قوائم التشغيل
               </button>
               <button
                 type="button"
@@ -669,7 +765,8 @@ export default function App() {
                     val.trim() &&
                     activeView !== 'browse' &&
                     activeView !== 'category' &&
-                    activeView !== 'popular'
+                    activeView !== 'popular' &&
+                    activeView !== 'playlists'
                   ) {
                     setSelectedCategory('all');
                     setActiveView('browse');
@@ -689,6 +786,16 @@ export default function App() {
                 className="rounded-lg bg-[#007A3D] px-4 py-2 text-xs font-bold text-white dark:bg-[#d4a843] dark:text-[#0b0f14]"
               >
                 الرئيسية
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  openPlaylistsPage();
+                  setMobileMenuOpen(false);
+                }}
+                className="rounded-lg bg-slate-100 px-4 py-2 text-xs font-bold text-slate-800 dark:bg-[#131a24] dark:text-slate-200"
+              >
+                قوائم التشغيل
               </button>
               <button
                 type="button"
@@ -761,6 +868,31 @@ export default function App() {
               ))}
             </div>
           </div>
+        ) : activeView === 'watch-playlist' && currentPlaylist ? (
+          <WatchPage
+            playlist={currentPlaylist}
+            categoryName={getCategoryName(currentPlaylist.categoryId)}
+            relatedPlaylists={visiblePlaylists
+              .filter(
+                (p) =>
+                  p.id !== currentPlaylist.id &&
+                  p.categoryId === currentPlaylist.categoryId
+              )
+              .concat(
+                visiblePlaylists.filter(
+                  (p) =>
+                    p.id !== currentPlaylist.id &&
+                    p.categoryId !== currentPlaylist.categoryId
+                )
+              )
+              .slice(0, 3)}
+            relatedVideos={visibleVideos
+              .filter((v) => v.categoryId === currentPlaylist.categoryId)
+              .slice(0, 3)}
+            onSelectPlaylist={handleOpenPlaylist}
+            onSelectVideo={handleOpenVideo}
+            onBack={goHome}
+          />
         ) : activeView === 'watch' && currentVideo ? (
           <WatchPage
             video={currentVideo}
@@ -795,6 +927,7 @@ export default function App() {
               try {
                 const dash = await api.getDashboard(adminObj);
                 setVideos(dash.videos);
+                setPlaylists(dash.playlists);
                 setCategories(dash.categories);
                 setMessages(dash.messages);
                 setSettings(dash.settings);
@@ -817,12 +950,14 @@ export default function App() {
           <AdminDashboard
             admin={loggedAdmin}
             videos={videos}
+            playlists={playlists}
             categories={sortedCategories}
             messages={messages}
             settings={settings}
             admins={admins}
             unreadCount={unreadMessagesCount}
             onVideosChange={setVideos}
+            onPlaylistsChange={setPlaylists}
             onCategoriesChange={setCategories}
             onMessagesChange={setMessages}
             onSettingsChange={setSettings}
@@ -831,13 +966,125 @@ export default function App() {
               await api.logout().catch(() => {});
               setLoggedAdmin(null);
               setVideos((prev) => prev.filter((v) => v.visible !== false));
+              setPlaylists((prev) => prev.filter((p) => p.visible !== false));
               goHome();
               showToast('تم تسجيل الخروج من لوحة الإدارة');
             }}
             onBackToSite={goHome}
             onPreviewVideo={handleOpenVideo}
+            onPreviewPlaylist={handleOpenPlaylist}
             showToast={showToast}
           />
+        ) : activeView === 'playlists' ? (
+          /* ========================================== */
+          /* صفحة قوائم التشغيل الكاملة */
+          /* ========================================== */
+          <div className="space-y-8">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={goHome}
+                className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 transition-colors hover:border-[#007A3D] hover:text-[#007A3D] dark:border-slate-800 dark:bg-[#131a24] dark:text-slate-300 dark:hover:border-[#d4a843]/40 dark:hover:text-[#d4a843]"
+              >
+                <ArrowRight className="h-4 w-4" />
+                العودة إلى الرئيسية
+              </button>
+
+              <select
+                value={sortMode}
+                onChange={(e) =>
+                  setSortMode(
+                    e.target.value as 'default' | 'latest' | 'popular'
+                  )
+                }
+                className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 dark:border-slate-800 dark:bg-[#131a24] dark:text-slate-200"
+              >
+                <option value="default">الترتيب المختار</option>
+                <option value="latest">الأحدث نشراً</option>
+                <option value="popular">الأكثر مشاهدة</option>
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
+              <div className="space-y-1.5">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-[#007A3D] dark:text-[#d4a843]">
+                  <ListVideo className="h-4 w-4" />
+                  <span>مشاهدة السلاسل الكاملة داخل المنصة</span>
+                </span>
+                <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl">
+                  قوائم التشغيل الكاملة
+                </h1>
+              </div>
+
+              <span className="text-sm font-bold tabular-nums text-slate-500 dark:text-slate-400">
+                {filteredPlaylists.length} قائمة تشغيل
+              </span>
+            </div>
+
+            <nav
+              aria-label="تصفية قوائم التشغيل حسب القسم"
+              className="no-scrollbar flex items-center gap-2 overflow-x-auto py-1"
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('all')}
+                className={`shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-bold transition-colors ${
+                  selectedCategory === 'all'
+                    ? 'bg-[#007A3D] text-white dark:bg-[#d4a843] dark:text-[#0b0f14]'
+                    : 'border border-slate-300 bg-white text-slate-600 hover:border-[#007A3D] hover:text-[#007A3D] dark:border-slate-800 dark:bg-[#131a24] dark:text-slate-300 dark:hover:border-[#d4a843]/40 dark:hover:text-[#d4a843]'
+                }`}
+              >
+                الكل ({visiblePlaylists.length})
+              </button>
+              {sortedCategories.map((cat) => {
+                const count = visiblePlaylists.filter(
+                  (p) => p.categoryId === cat.id
+                ).length;
+                if (count === 0) return null;
+                return (
+                  <button
+                    type="button"
+                    key={cat.id}
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-bold transition-colors ${
+                      selectedCategory === cat.id
+                        ? 'bg-[#007A3D] text-white dark:bg-[#d4a843] dark:text-[#0b0f14]'
+                        : 'border border-slate-300 bg-white text-slate-600 hover:border-[#007A3D] hover:text-[#007A3D] dark:border-slate-800 dark:bg-[#131a24] dark:text-slate-300 dark:hover:border-[#d4a843]/40 dark:hover:text-[#d4a843]'
+                    }`}
+                  >
+                    {cat.name} ({count})
+                  </button>
+                );
+              })}
+            </nav>
+
+            {filteredPlaylists.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center dark:border-slate-800 dark:bg-[#131a24]">
+                <ListVideo className="mx-auto mb-3 h-12 w-12 text-slate-400 dark:text-slate-600" />
+                <p className="text-base font-bold text-slate-700 dark:text-slate-300">
+                  لا توجد قوائم تشغيل منشورة حالياً.
+                </p>
+                <button
+                  type="button"
+                  onClick={goHome}
+                  className="mt-4 rounded-lg bg-[#007A3D] px-5 py-2 text-xs font-extrabold text-white dark:bg-[#d4a843] dark:text-[#0b0f14]"
+                >
+                  العودة إلى الرئيسية
+                </button>
+              </div>
+            ) : (
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredPlaylists.map((pl) => (
+                  <PlaylistCard
+                    key={pl.id}
+                    playlist={pl}
+                    categoryName={getCategoryName(pl.categoryId)}
+                    onSelect={handleOpenPlaylist}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         ) : activeView === 'category' ||
           activeView === 'popular' ||
           activeView === 'browse' ? (
@@ -954,7 +1201,27 @@ export default function App() {
               })}
             </nav>
 
-            {filteredVideos.length === 0 ? (
+            {filteredPlaylists.length > 0 && activeView !== 'popular' && (
+              <section className="space-y-4">
+                <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white">
+                  <ListVideo className="h-5 w-5 text-[#007A3D] dark:text-[#d4a843]" />
+                  قوائم التشغيل الكاملة ({filteredPlaylists.length})
+                </h2>
+                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredPlaylists.map((pl) => (
+                    <PlaylistCard
+                      key={pl.id}
+                      playlist={pl}
+                      categoryName={getCategoryName(pl.categoryId)}
+                      onSelect={handleOpenPlaylist}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {filteredVideos.length === 0 &&
+            (filteredPlaylists.length === 0 || activeView === 'popular') ? (
               <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center dark:border-slate-800 dark:bg-[#131a24]">
                 <Film className="mx-auto mb-3 h-12 w-12 text-slate-400 dark:text-slate-600" />
                 <p className="text-base font-bold text-slate-700 dark:text-slate-300">
@@ -968,7 +1235,7 @@ export default function App() {
                   عرض جميع الفيديوهات
                 </button>
               </div>
-            ) : (
+            ) : filteredVideos.length > 0 ? (
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {filteredVideos.map((v) => (
                   <VideoCard
@@ -979,7 +1246,7 @@ export default function App() {
                   />
                 ))}
               </div>
-            )}
+            ) : null}
           </div>
         ) : (
           /* ========================================== */
@@ -1012,6 +1279,16 @@ export default function App() {
               >
                 المكتبة الكاملة ({visibleVideos.length})
               </button>
+              {visiblePlaylists.length > 0 && (
+                <button
+                  type="button"
+                  onClick={openPlaylistsPage}
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#007A3D]/40 bg-[#007A3D]/10 px-4 py-2 text-sm font-bold text-[#007A3D] transition-colors hover:bg-[#007A3D]/20 dark:border-[#d4a843]/40 dark:bg-[#d4a843]/15 dark:text-[#d4a843]"
+                >
+                  <ListVideo className="h-4 w-4" />
+                  قوائم التشغيل ({visiblePlaylists.length})
+                </button>
+              )}
               <button
                 type="button"
                 onClick={openPopularPage}
@@ -1155,6 +1432,36 @@ export default function App() {
               </div>
             </section>
 
+            {/* 2.5. قوائم التشغيل الكاملة */}
+            {visiblePlaylists.length > 0 && (
+              <section className="space-y-5">
+                <div className="flex items-center justify-between">
+                  <h2 className="flex items-center gap-2.5 text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">
+                    <ListVideo className="h-5 w-5 text-[#007A3D] dark:text-[#d4a843]" />
+                    قوائم التشغيل الكاملة
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={openPlaylistsPage}
+                    className="inline-flex items-center gap-1 text-sm font-bold text-[#007A3D] hover:underline dark:text-[#d4a843]"
+                  >
+                    عرض جميع القوائم
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {visiblePlaylists.slice(0, 6).map((pl) => (
+                    <PlaylistCard
+                      key={pl.id}
+                      playlist={pl}
+                      categoryName={getCategoryName(pl.categoryId)}
+                      onSelect={handleOpenPlaylist}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
             {/* 3. بوابات الدخول للصفحات الخاصة للأقسام والأكثر مشاهدة (روابط فقط دون عرض الفيديوهات في الرئيسية) */}
             <section className="space-y-4 border-t border-slate-200 pt-8 dark:border-slate-800/80">
               <div className="space-y-1">
@@ -1242,6 +1549,15 @@ export default function App() {
                 أقسام المحتوى
               </h3>
               <ul className="space-y-2 text-sm">
+                <li>
+                  <button
+                    type="button"
+                    onClick={openPlaylistsPage}
+                    className="transition-colors hover:text-[#007A3D] dark:hover:text-[#d4a843]"
+                  >
+                    قوائم التشغيل الكاملة
+                  </button>
+                </li>
                 <li>
                   <button
                     type="button"

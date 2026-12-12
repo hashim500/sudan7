@@ -1,26 +1,36 @@
 import React from 'react';
-import { ArrowRight, Eye } from 'lucide-react';
-import type { VideoItem } from '../types.ts';
+import { ArrowRight, Eye, ListVideo } from 'lucide-react';
+import type { PlaylistItem, VideoItem } from '../types.ts';
 import { formatDateArabic, formatViews } from '../utils/youtube.ts';
 import { SmartThumbnail } from './SmartThumbnail.tsx';
 import { SudanEmbedPlayer } from './SudanEmbedPlayer.tsx';
 
 interface WatchPageProps {
-  video: VideoItem;
+  video?: VideoItem | null;
+  playlist?: PlaylistItem | null;
   categoryName: string;
-  relatedVideos: VideoItem[];
-  onSelectVideo: (video: VideoItem) => void;
+  relatedVideos?: VideoItem[];
+  relatedPlaylists?: PlaylistItem[];
+  onSelectVideo?: (video: VideoItem) => void;
+  onSelectPlaylist?: (playlist: PlaylistItem) => void;
   onBack: () => void;
 }
 
 export function WatchPage({
   video,
+  playlist,
   categoryName,
-  relatedVideos,
+  relatedVideos = [],
+  relatedPlaylists = [],
   onSelectVideo,
+  onSelectPlaylist,
   onBack,
 }: WatchPageProps) {
-  const keywordsList = (video.keywords || '')
+  const activeItem = playlist || video;
+  if (!activeItem) return null;
+
+  const isPlaylist = Boolean(playlist);
+  const keywordsList = (activeItem.keywords || '')
     .split(',')
     .map((k) => k.trim())
     .filter(Boolean);
@@ -36,40 +46,59 @@ export function WatchPage({
         العودة إلى الرئيسية
       </button>
 
-      <SudanEmbedPlayer youtubeId={video.youtubeId} title={video.title} />
+      {playlist ? (
+        <SudanEmbedPlayer
+          playlistId={playlist.playlistId}
+          title={playlist.title}
+        />
+      ) : (
+        <SudanEmbedPlayer
+          youtubeId={video?.youtubeId}
+          title={video?.title}
+        />
+      )}
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800/90 dark:bg-[#131a24] sm:p-8">
         <div className="border-b border-slate-200 pb-5 dark:border-slate-800">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#007A3D] dark:text-[#d4a843]">
+              {isPlaylist && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-[#007A3D]/15 px-2.5 py-0.5 text-[#007A3D] dark:bg-[#d4a843]/15 dark:text-[#d4a843]">
+                  <ListVideo className="h-3.5 w-3.5" />
+                  قائمة تشغيل كاملة داخل المنصة
+                </span>
+              )}
               <span>{categoryName}</span>
               <span aria-hidden="true" className="text-slate-400">
                 ·
               </span>
               <span className="flex items-center gap-1 tabular-nums text-slate-600 dark:text-slate-300">
                 <Eye className="h-3.5 w-3.5" />
-                {formatViews(video.views)}
+                {formatViews(activeItem.views)}
               </span>
               <span aria-hidden="true" className="text-slate-400">
                 ·
               </span>
               <span className="font-medium text-slate-500 dark:text-slate-400">
-                {formatDateArabic(video.publishedAt)}
+                {formatDateArabic(activeItem.publishedAt)}
               </span>
             </div>
 
             <h1 className="text-xl font-extrabold leading-snug text-slate-900 dark:text-white sm:text-3xl">
-              {video.title}
+              {activeItem.title}
             </h1>
           </div>
         </div>
 
         <div className="mt-5 space-y-4">
           <h2 className="text-sm font-bold text-slate-700 dark:text-slate-300">
-            نبذة عن الفيديو
+            {isPlaylist ? 'نبذة عن قائمة التشغيل' : 'نبذة عن الفيديو'}
           </h2>
           <p className="whitespace-pre-line text-sm leading-loose text-slate-600 dark:text-slate-300 sm:text-base">
-            {video.description || 'لا يوجد وصف إضافي لهذا الفيديو.'}
+            {activeItem.description ||
+              (isPlaylist
+                ? 'يمكنك مشاهدة جميع فيديوهات وحلقات هذه القائمة متواصلة دون مغادرة المنصة.'
+                : 'لا يوجد وصف إضافي لهذا الفيديو.')}
           </p>
 
           {keywordsList.length > 0 && (
@@ -82,7 +111,49 @@ export function WatchPage({
         </div>
       </div>
 
-      {relatedVideos.length > 0 && (
+      {isPlaylist && relatedPlaylists.length > 0 && onSelectPlaylist && (
+        <section className="space-y-5 pt-2">
+          <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+            قوائم تشغيل أخرى قد تهمك
+          </h2>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {relatedPlaylists.map((rel) => (
+              <div
+                key={rel.id}
+                onClick={() => onSelectPlaylist(rel)}
+                className="group cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white transition-all hover:-translate-y-0.5 hover:border-[#007A3D] dark:border-slate-800 dark:bg-[#131a24] dark:hover:border-[#d4a843]/40"
+              >
+                <div className="relative aspect-video overflow-hidden bg-slate-100 dark:bg-[#0b0f14]">
+                  <SmartThumbnail
+                    thumbCollection="playlistThumbnails"
+                    video={{
+                      id: rel.id,
+                      coverVideoId: rel.coverVideoId,
+                      customThumbnail: rel.customThumbnail,
+                      title: rel.title,
+                    }}
+                    className="transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded bg-[#007A3D]/90 px-2 py-0.5 text-[10px] font-bold text-white dark:bg-[#d4a843]/95 dark:text-[#0b0f14]">
+                    <ListVideo className="h-3 w-3" />
+                    قائمة كاملة
+                  </span>
+                </div>
+                <div className="space-y-1.5 p-4">
+                  <h3 className="line-clamp-2 text-sm font-bold text-slate-900 group-hover:text-[#007A3D] dark:text-slate-100 dark:group-hover:text-[#d4a843]">
+                    {rel.title}
+                  </h3>
+                  <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                    {formatViews(rel.views)}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {relatedVideos.length > 0 && onSelectVideo && (
         <section className="space-y-5 pt-2">
           <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
             فيديوهات ذات صلة قد تهمك
