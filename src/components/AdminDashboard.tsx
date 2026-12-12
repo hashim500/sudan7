@@ -1756,13 +1756,8 @@ export function AdminDashboard({
               </form>
             ) : (
               <p className="rounded-xl border border-[#007A3D]/25 bg-[#007A3D]/5 p-3.5 text-xs leading-relaxed text-slate-700 dark:border-[#d4a843]/25 dark:bg-[#d4a843]/5 dark:text-slate-300">
-                أنت مسجل الدخول عبر{' '}
-                <span className="font-bold text-[#007A3D] dark:text-[#d4a843]">
-                  Google / Firebase Auth
-                </span>{' '}
-                ({admin.email}). تُحفظ بيانات الدخول وتُدار كلمة المرور بأمان
-                مباشرة عبر حساب Google الخاص بك دون تخزين أي كلمات مرور نصية في
-                قاعدة البيانات.
+                حسابك ({admin.email}) محمي عبر نظام المصادقة السحابي دون تخزين
+                أي كلمات مرور نصية داخل قاعدة البيانات.
               </p>
             )}
           </div>
@@ -1792,7 +1787,7 @@ export function AdminDashboard({
                   setNewAdminEmail('');
                   setNewAdminUser('');
                   showToast(
-                    'تمت إضافة بريد المشرف بنجاح. يمكنه الآن الدخول عبر Google أو بريده.'
+                    'تمت إضافة بريد المشرف بنجاح. تأكد من إنشاء حسابه بالبريد وكلمة المرور في إعدادات المصادقة.'
                   );
                 } catch (err) {
                   showToast(

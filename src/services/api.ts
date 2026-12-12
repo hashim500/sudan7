@@ -5,7 +5,6 @@ import {
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
-  signInWithPopup,
   signOut,
   updatePassword,
   type User,
@@ -36,7 +35,6 @@ import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   db,
   emailToDocId,
-  googleProvider,
   handleFirestoreError,
   OperationType,
 } from '../firebase.ts';
@@ -275,7 +273,7 @@ function mapFirebaseAuthError(err: unknown): AuthActionError {
       );
     case 'auth/operation-not-allowed':
       return new AuthActionError(
-        'تسجيل الدخول بالبريد وكلمة المرور غير مفعّل بعد في المشروع. استخدم زر الدخول بحساب Google أو فعّل مزوّد Email/Password من لوحة Firebase.',
+        'تسجيل الدخول بالبريد وكلمة المرور غير مفعّل بعد في المشروع. يرجى تفعيل مزوّد Email/Password من إعدادات Firebase Authentication.',
         code
       );
     case 'auth/invalid-credential':
@@ -534,25 +532,6 @@ export const api = {
     return Boolean(
       auth.currentUser?.providerData.some((p) => p.providerId === 'password')
     );
-  },
-
-  async signInWithGoogle(): Promise<AdminProfile> {
-    let cred;
-    try {
-      cred = await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      throw mapFirebaseAuthError(err);
-    }
-    const admin = await resolveAdminProfile(cred.user);
-    if (!admin) {
-      const triedEmail = cred.user.email || '';
-      await signOut(auth).catch(() => {});
-      throw new AuthActionError(
-        `الحساب (${triedEmail}) غير مخوّل للدخول إلى لوحة الإدارة. يرجى الدخول بحساب مدير المنصة المعتمد (${BOOTSTRAPPED_ADMIN_EMAIL}) أو طلب إضافتك من تبويب الأمان والمشرفين.`,
-        'auth/not-admin'
-      );
-    }
-    return admin;
   },
 
   async signInWithEmail(

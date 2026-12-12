@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Eye, Share2 } from 'lucide-react';
+import { ArrowRight, Eye } from 'lucide-react';
 import type { VideoItem } from '../types.ts';
 import { formatDateArabic, formatViews } from '../utils/youtube.ts';
 import { SmartThumbnail } from './SmartThumbnail.tsx';
@@ -11,7 +11,6 @@ interface WatchPageProps {
   relatedVideos: VideoItem[];
   onSelectVideo: (video: VideoItem) => void;
   onBack: () => void;
-  onShare: () => void;
 }
 
 export function WatchPage({
@@ -20,7 +19,6 @@ export function WatchPage({
   relatedVideos,
   onSelectVideo,
   onBack,
-  onShare,
 }: WatchPageProps) {
   const keywordsList = (video.keywords || '')
     .split(',')
@@ -41,7 +39,7 @@ export function WatchPage({
       <SudanEmbedPlayer youtubeId={video.youtubeId} title={video.title} />
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800/90 dark:bg-[#131a24] sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
+        <div className="border-b border-slate-200 pb-5 dark:border-slate-800">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#007A3D] dark:text-[#d4a843]">
               <span>{categoryName}</span>
@@ -64,15 +62,6 @@ export function WatchPage({
               {video.title}
             </h1>
           </div>
-
-          <button
-            type="button"
-            onClick={onShare}
-            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[#007A3D] px-5 py-2.5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#006331] dark:bg-[#d4a843] dark:text-[#0b0f14] dark:hover:bg-[#e1b754]"
-          >
-            <Share2 className="h-4 w-4" />
-            مشاركة رابط الفيديو
-          </button>
         </div>
 
         <div className="mt-5 space-y-4">

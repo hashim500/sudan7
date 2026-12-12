@@ -12,6 +12,7 @@ import {
   Moon,
   Play,
   Search,
+  Share2,
   Shield,
   Sparkles,
   Star,
@@ -437,6 +438,28 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleSharePlatform = async () => {
+    const shareUrl = window.location.origin;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: settings.siteName,
+          text: settings.tagline,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(shareUrl).catch(() => {});
+    }
+    showToast('تم نسخ رابط المنصة للمشاركة');
+  };
+
   return (
     <div
       dir="rtl"
@@ -470,11 +493,12 @@ export default function App() {
         </div>
 
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-4 py-3 sm:px-6">
-          {/* المنطقة 1: شعار المنصة */}
+          {/* المنطقة 1: شعار المنصة فقط */}
           <button
             type="button"
             onClick={goHome}
-            className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-right focus:outline-none"
+            aria-label={settings.siteName}
+            className="flex shrink-0 items-center whitespace-nowrap focus:outline-none"
           >
             <img
               src="/assets/aistudio/______________________________681f4770.png"
@@ -482,9 +506,6 @@ export default function App() {
               draggable={false}
               className="h-11 w-auto shrink-0 select-none object-contain sm:h-12 dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.22)]"
             />
-            <span className="text-lg font-extrabold tracking-tight text-[#007A3D] dark:text-[#d4a843] sm:text-xl">
-              {settings.siteName}
-            </span>
           </button>
 
           {/* المنطقة 2: محرك البحث + روابط التنقل */}
@@ -593,8 +614,18 @@ export default function App() {
             </nav>
           </div>
 
-          {/* المنطقة 3: تبديل الوضع الليلي + زر القائمة للجوال */}
+          {/* المنطقة 3: زر مشاركة المنصة (أيقونة فقط) + تبديل الوضع الليلي + زر القائمة للجوال */}
           <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSharePlatform}
+              aria-label="مشاركة المنصة"
+              title="مشاركة المنصة"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-slate-50 text-slate-600 transition-colors hover:border-[#007A3D] hover:text-[#007A3D] dark:border-slate-800 dark:bg-[#131a24] dark:text-slate-300 dark:hover:border-[#d4a843] dark:hover:text-[#d4a843]"
+            >
+              <Share2 className="h-4 w-4" />
+            </button>
+
             <button
               type="button"
               onClick={toggleTheme}
@@ -750,13 +781,6 @@ export default function App() {
               .slice(0, 6)}
             onSelectVideo={handleOpenVideo}
             onBack={goHome}
-            onShare={() => {
-              const shareUrl = `${window.location.origin}/#watch=${currentVideo.id}`;
-              if (navigator.clipboard) {
-                navigator.clipboard.writeText(shareUrl).catch(() => {});
-              }
-              showToast(`تم نسخ رابط الفيديو للمشاركة: ${currentVideo.title}`);
-            }}
           />
         ) : activeView === 'contact' ? (
           <ContactPage
@@ -1191,7 +1215,7 @@ export default function App() {
       {/* ========================================== */}
       {/* التذييل (Footer) ومدخل الإدارة */}
       {/* ========================================== */}
-      <footer className="mt-16 border-t border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-800/90 dark:bg-[#080b0f] dark:text-slate-400">
+      <footer className="mt-16 border-t border-slate-200 bg-white text-slate-600 dark:border-slate-800/90 dark:bg-black dark:text-slate-400">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
           <div className="grid gap-8 md:grid-cols-3">
             {/* نبذة عن المنصة */}
@@ -1303,7 +1327,8 @@ export default function App() {
                 }
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 transition-colors hover:text-[#007A3D] dark:text-slate-500 dark:hover:text-[#d4a843]"
+              aria-label="لوحة الإدارة"
+              className="inline-flex cursor-default items-center gap-1 bg-transparent text-xs font-semibold text-white transition-none hover:text-white focus:outline-none dark:text-black dark:hover:text-black"
             >
               <Shield className="h-3.5 w-3.5" />
               لوحة الإدارة
