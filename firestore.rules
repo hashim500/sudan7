@@ -260,6 +260,15 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidGuestbookEntry(data) {
+      return data.keys().hasAll(['id', 'visitorName', 'comment', 'createdAt'])
+        && data.keys().hasOnly(['id', 'visitorName', 'comment', 'createdAt'])
+        && isValidShortId(data.id)
+        && data.visitorName is string && data.visitorName.size() >= 1 && data.visitorName.size() <= 80
+        && data.comment is string && data.comment.size() >= 2 && data.comment.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
     // =====================================================
     // Phase 4 & 6: Final Production Collection Rules
     // =====================================================
@@ -491,6 +500,24 @@ service cloud.firestore {
       allow delete: if isVerifiedUser()
         && isValidShortId(messageId)
         && isAdmin();
+    }
+
+    // Public visitor guestbook (7-day retention enforced via server timestamp)
+    match /guestbook/{entryId} {
+      allow get: if isValidShortId(entryId)
+        && (existing().createdAt + duration.value(7, 'd') > request.time || isAdmin());
+      allow list: if (
+        resource.data.createdAt is timestamp
+        && resource.data.visitorName is string
+        && resource.data.comment is string
+      ) || isAdmin();
+      allow create: if isValidShortId(entryId)
+        && isValidGuestbookEntry(incoming())
+        && incoming().id == entryId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidShortId(entryId)
+        && (existing().createdAt + duration.value(7, 'd') <= request.time || isAdmin());
     }
 
     // Authorized administrator registry (PII isolated strictly to verified admins)

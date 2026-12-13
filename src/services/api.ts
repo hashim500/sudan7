@@ -43,6 +43,7 @@ import type {
   BackupPayload,
   Category,
   ContactMessage,
+  GuestbookEntry,
   MessageReply,
   PlaylistItem,
   SiteSettings,
@@ -56,6 +57,7 @@ import {
 
 const VIEW_DEDUPE_KEY = 'sudantube_view_dedupe_v1';
 const PLAYLIST_VIEW_DEDUPE_KEY = 'sudantube_playlist_view_dedupe_v1';
+const GUESTBOOK_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const SAFE_DATA_URL_RE =
   /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
 const SAFE_SHORT_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -337,6 +339,33 @@ function docToMessage(
     archived: Boolean(raw.archived),
     replies,
     createdAt: toSafeIso(raw.createdAt),
+  };
+}
+
+function docToGuestbookEntry(
+  raw: Record<string, unknown>,
+  id: string
+): { entry: GuestbookEntry; isExpired: boolean } {
+  const createdAtMs =
+    raw.createdAt instanceof Timestamp
+      ? raw.createdAt.toMillis()
+      : typeof raw.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt))
+      ? Date.parse(raw.createdAt)
+      : Date.now();
+  const expiresAtMs = createdAtMs + GUESTBOOK_TTL_MS;
+  return {
+    entry: {
+      id,
+      visitorName:
+        typeof raw.visitorName === 'string' && raw.visitorName.trim()
+          ? raw.visitorName.trim().slice(0, 80)
+          : 'زائر',
+      comment:
+        typeof raw.comment === 'string' ? raw.comment.trim().slice(0, 1000) : '',
+      createdAt: new Date(createdAtMs).toISOString(),
+      expiresAt: new Date(expiresAtMs).toISOString(),
+    },
+    isExpired: Date.now() >= expiresAtMs,
   };
 }
 
@@ -985,6 +1014,92 @@ export const api = {
         handleFirestoreError(err, OperationType.CREATE, `messages/${id}`);
       } catch (wrapped) {
         throw toFriendlyUserError(wrapped, 'تعذر إرسال الرسالة حالياً.');
+      }
+    }
+  },
+
+  async listGuestbook(): Promise<GuestbookEntry[]> {
+    try {
+      const snap = await getDocs(query(collection(db, 'guestbook'), limit(100)));
+      const active: GuestbookEntry[] = [];
+      const expiredIds: string[] = [];
+
+      for (const docSnap of snap.docs) {
+        const parsed = docToGuestbookEntry(docSnap.data(), docSnap.id);
+        if (parsed.isExpired) {
+          expiredIds.push(docSnap.id);
+        } else if (parsed.entry.comment) {
+          active.push(parsed.entry);
+        }
+      }
+
+      if (expiredIds.length > 0) {
+        void Promise.allSettled(
+          expiredIds.map((id) => deleteDoc(doc(db, 'guestbook', id)))
+        );
+      }
+
+      return active.sort(
+        (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+      );
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'guestbook');
+      } catch (wrapped) {
+        throw toFriendlyUserError(wrapped, 'تعذر تحميل سجل الزوار حالياً.');
+      }
+    }
+  },
+
+  async addGuestbookEntry(payload: {
+    visitorName: string;
+    comment: string;
+  }): Promise<GuestbookEntry> {
+    const visitorName = payload.visitorName.trim().slice(0, 80);
+    const comment = payload.comment.trim().slice(0, 1000);
+    if (!visitorName) {
+      throw new Error('يرجى إدخال اسمك قبل الإرسال.');
+    }
+    if (comment.length < 2) {
+      throw new Error('يرجى كتابة رأيك أو تعليقك (حرفين على الأقل).');
+    }
+    const id = makeShortId('gb');
+    const nowMs = Date.now();
+    try {
+      await setDoc(doc(db, 'guestbook', id), {
+        id,
+        visitorName,
+        comment,
+        createdAt: serverTimestamp(),
+      });
+      return {
+        id,
+        visitorName,
+        comment,
+        createdAt: new Date(nowMs).toISOString(),
+        expiresAt: new Date(nowMs + GUESTBOOK_TTL_MS).toISOString(),
+      };
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.CREATE, `guestbook/${id}`);
+      } catch (wrapped) {
+        throw toFriendlyUserError(wrapped, 'تعذر حفظ تعليقك حالياً.');
+      }
+    }
+  },
+
+  async deleteGuestbookEntry(id: string): Promise<{ ok: boolean }> {
+    if (!SAFE_SHORT_ID_RE.test(id)) {
+      throw new Error('معرف التعليق غير صالح.');
+    }
+    try {
+      await deleteDoc(doc(db, 'guestbook', id));
+      return { ok: true };
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.DELETE, `guestbook/${id}`);
+      } catch (wrapped) {
+        throw toFriendlyUserError(wrapped, 'تعذر حذف التعليق.');
       }
     }
   },

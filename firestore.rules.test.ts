@@ -53,6 +53,7 @@ for (const helper of [
   'isValidPlaylist',
   'isValidPlaylistThumbnail',
   'isValidMessage',
+  'isValidGuestbookEntry',
   'isValidAdminUser',
 ]) {
   assert.ok(rules.includes(`function ${helper}(data)`), `Missing helper ${helper}`);
@@ -125,6 +126,14 @@ assert.ok(
   rules.includes('data.heroSliderIds.size() <= 10') &&
     rules.includes("data.heroSliderMode in ['auto', 'manual']") &&
     rules.includes("data.celebrationOccasion in ['national', 'independence', 'eid_fitr', 'eid_adha', 'ramadan', 'custom']")
+);
+
+// 14. Guestbook 7-day retention, update immutability, and expired-only public deletion
+assert.ok(
+  /match \/guestbook\/\{entryId\}[\s\S]*incoming\(\)\.createdAt == request\.time[\s\S]*allow update: if false;[\s\S]*existing\(\)\.createdAt \+ duration\.value\(7, 'd'\) <= request\.time/.test(
+    rules
+  ),
+  'Guestbook must enforce server-timestamp 7-day retention and deny updates'
 );
 
 console.log('All security rule assertions passed.');

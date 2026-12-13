@@ -189,7 +189,7 @@ export function HeroShowcase({
             {currentSlide.kind === 'playlist' ? (
               <span className="inline-flex items-center gap-1">
                 <ListVideo className="h-3.5 w-3.5 text-[#d4a843]" />
-                قائمة تشغيل بارزة
+                كل الفيديوهات
               </span>
             ) : (
               <span className="inline-flex items-center gap-1">

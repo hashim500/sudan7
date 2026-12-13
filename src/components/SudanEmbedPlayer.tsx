@@ -287,18 +287,6 @@ export function SudanEmbedPlayer({
           onContextMenu={(e) => e.preventDefault()}
           onDragStart={(e) => e.preventDefault()}
         />
-
-        {/* 3. شارة هوية المنصة (حرة، الزاوية اليسرى العلوية) */}
-        <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-1.5 rounded-full border border-[#007A3D]/35 bg-white/95 px-2.5 py-1 text-[10px] font-bold text-[#007A3D] backdrop-blur-md sm:px-3 sm:text-[11px] dark:border-[#d4a843]/35 dark:bg-[#0b0f14]/90 dark:text-[#d4a843]">
-          <img
-            src="/assets/aistudio/______________________________681f4770.png"
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            className="h-4 w-auto shrink-0 select-none object-contain"
-          />
-          <span>تشاهد الآن على منصة سودان تيوب</span>
-        </div>
       </div>
 
       {/* شريط التحكم والمساعدة أسفل المشغل */}
@@ -307,7 +295,7 @@ export function SudanEmbedPlayer({
           <Info className="h-4 w-4 shrink-0 text-[#007A3D] dark:text-[#d4a843]" />
           <span>
             {cleanPlaylistId
-              ? 'يتم عرض قائمة التشغيل الكاملة داخل المنصة حصرياً دون مغادرة الموقع.'
+              ? 'يتم عرض كل الفيديوهات متواصلة داخل المنصة حصرياً دون مغادرة الموقع.'
               : 'يتم عرض الفيديو عبر المشغل الرسمي المدمج لإبقاء تجربتك داخل المنصة.'}
           </span>
         </span>
@@ -351,7 +339,7 @@ export function SudanEmbedPlayer({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white sm:text-base">
               <ListVideo className="h-4 w-4 text-[#007A3D] dark:text-[#d4a843]" />
-              <span>حلقات ومحتويات قائمة التشغيل</span>
+              <span>كل الفيديوهات والمحتويات</span>
               {episodeIds.length > 0 && (
                 <span className="rounded bg-[#007A3D]/15 px-2 py-0.5 text-xs font-bold tabular-nums text-[#007A3D] dark:bg-[#d4a843]/15 dark:text-[#d4a843]">
                   {episodeIds.length} فيديو
@@ -367,7 +355,7 @@ export function SudanEmbedPlayer({
 
           {episodeIds.length === 0 ? (
             <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
-              اضغط تشغيل على الفيديو بالأعلى لتحميل فهرس جميع حلقات القائمة والتنقل
+              اضغط تشغيل على الفيديو بالأعلى لتحميل فهرس كل الفيديوهات والتنقل
               بينها مباشرة داخل المنصة.
             </p>
           ) : (

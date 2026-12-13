@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  BookOpen,
   CheckCircle2,
   ChevronLeft,
   Clock,
@@ -27,6 +28,7 @@ import { AnnouncementTicker } from './components/AnnouncementTicker.tsx';
 import { CategoryCardsStrip } from './components/CategoryCardsStrip.tsx';
 import { CelebrationBanner } from './components/CelebrationBanner.tsx';
 import { ContactPage } from './components/ContactPage.tsx';
+import { GuestbookSection } from './components/GuestbookSection.tsx';
 import { HeroShowcase } from './components/HeroShowcase.tsx';
 import { PlaylistCard } from './components/PlaylistCard.tsx';
 import { SmartThumbnail } from './components/SmartThumbnail.tsx';
@@ -89,6 +91,7 @@ export default function App() {
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(
     null
   );
+  const [guestbookCount, setGuestbookCount] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const showToast = (
@@ -527,12 +530,15 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSharePlatform = async () => {
-    const shareUrl = window.location.origin;
+  const handleSharePage = async (customTitle?: string) => {
+    const shareUrl = window.location.href;
+    const shareTitle = customTitle
+      ? `${customTitle} — ${settings.siteName}`
+      : settings.siteName;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
-          title: settings.siteName,
+          title: shareTitle,
           text: settings.tagline,
           url: shareUrl,
         });
@@ -546,7 +552,18 @@ export default function App() {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(shareUrl).catch(() => {});
     }
-    showToast('تم نسخ رابط المنصة للمشاركة');
+    showToast('تم نسخ رابط الصفحة للمشاركة');
+  };
+
+  const scrollToGuestbook = () => {
+    const el = document.getElementById('guestbook-section');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const input = document.getElementById(
+        'guestbook-name'
+      ) as HTMLInputElement | null;
+      window.setTimeout(() => input?.focus(), 450);
+    }
   };
 
   return (
@@ -558,7 +575,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 left-5 z-50 flex items-center gap-2.5 rounded-xl border border-[#007A3D]/40 bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-2xl dark:border-[#d4a843]/40 dark:bg-[#131a24] dark:text-slate-100"
+          className="fixed bottom-20 left-5 z-50 flex items-center gap-2.5 rounded-xl border border-[#007A3D]/40 bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-2xl dark:border-[#d4a843]/40 dark:bg-[#131a24] dark:text-slate-100"
         >
           {toast.type === 'error' ? (
             <AlertCircle className="h-5 w-5 shrink-0 text-[#C8102E]" />
@@ -658,7 +675,7 @@ export default function App() {
                     : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
-                قوائم التشغيل
+                كل الفيديوهات
               </button>
               <button
                 type="button"
@@ -720,13 +737,13 @@ export default function App() {
             </nav>
           </div>
 
-          {/* المنطقة 3: زر مشاركة المنصة (أيقونة فقط) + تبديل الوضع الليلي + زر القائمة للجوال */}
+          {/* المنطقة 3: زر مشاركة الصفحة (أيقونة فقط) + تبديل الوضع الليلي + زر القائمة للجوال */}
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={handleSharePlatform}
-              aria-label="مشاركة المنصة"
-              title="مشاركة المنصة"
+              onClick={() => handleSharePage()}
+              aria-label="مشاركة الصفحة"
+              title="مشاركة الصفحة"
               className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-slate-50 text-slate-600 transition-colors hover:border-[#007A3D] hover:text-[#007A3D] dark:border-slate-800 dark:bg-[#131a24] dark:text-slate-300 dark:hover:border-[#d4a843] dark:hover:text-[#d4a843]"
             >
               <Share2 className="h-4 w-4" />
@@ -805,7 +822,7 @@ export default function App() {
                 }}
                 className="rounded-lg bg-slate-100 px-4 py-2 text-xs font-bold text-slate-800 dark:bg-[#131a24] dark:text-slate-200"
               >
-                قوائم التشغيل
+                كل الفيديوهات
               </button>
               <button
                 type="button"
@@ -909,6 +926,7 @@ export default function App() {
               .slice(0, 3)}
             onSelectPlaylist={handleOpenPlaylist}
             onSelectVideo={handleOpenVideo}
+            onSharePage={(title) => handleSharePage(title)}
             onBack={goHome}
           />
         ) : activeView === 'watch' && currentVideo ? (
@@ -930,6 +948,7 @@ export default function App() {
               )
               .slice(0, 6)}
             onSelectVideo={handleOpenVideo}
+            onSharePage={(title) => handleSharePage(title)}
             onBack={goHome}
           />
         ) : activeView === 'contact' ? (
@@ -1027,20 +1046,20 @@ export default function App() {
               <div className="space-y-1.5">
                 <span className="flex items-center gap-1.5 text-xs font-bold text-[#007A3D] dark:text-[#d4a843]">
                   <ListVideo className="h-4 w-4" />
-                  <span>مشاهدة السلاسل الكاملة داخل المنصة</span>
+                  <span>مشاهدة متواصلة داخل المنصة</span>
                 </span>
                 <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl">
-                  قوائم التشغيل الكاملة
+                  كل الفيديوهات
                 </h1>
               </div>
 
               <span className="text-sm font-bold tabular-nums text-slate-500 dark:text-slate-400">
-                {filteredPlaylists.length} قائمة تشغيل
+                {filteredPlaylists.length} مجموعة فيديو
               </span>
             </div>
 
             <nav
-              aria-label="تصفية قوائم التشغيل حسب القسم"
+              aria-label="تصفية كل الفيديوهات حسب القسم"
               className="no-scrollbar flex items-center gap-2 overflow-x-auto py-1"
             >
               <button
@@ -1080,7 +1099,7 @@ export default function App() {
               <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center dark:border-slate-800 dark:bg-[#131a24]">
                 <ListVideo className="mx-auto mb-3 h-12 w-12 text-slate-400 dark:text-slate-600" />
                 <p className="text-base font-bold text-slate-700 dark:text-slate-300">
-                  لا توجد قوائم تشغيل منشورة حالياً.
+                  لا توجد محتويات منشورة في كل الفيديوهات حالياً.
                 </p>
                 <button
                   type="button"
@@ -1223,7 +1242,7 @@ export default function App() {
               <section className="space-y-4">
                 <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white">
                   <ListVideo className="h-5 w-5 text-[#007A3D] dark:text-[#d4a843]" />
-                  قوائم التشغيل الكاملة ({filteredPlaylists.length})
+                  كل الفيديوهات ({filteredPlaylists.length})
                 </h2>
                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {filteredPlaylists.map((pl) => (
@@ -1347,20 +1366,20 @@ export default function App() {
               </section>
             )}
 
-            {/* 4. قوائم التشغيل الكاملة */}
+            {/* 4. كل الفيديوهات */}
             {visiblePlaylists.length > 0 && (
               <section className="space-y-5">
                 <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
                   <h2 className="flex items-center gap-2.5 text-lg font-extrabold text-slate-900 dark:text-white sm:text-xl">
                     <ListVideo className="h-5 w-5 text-[#007A3D] dark:text-[#d4a843]" />
-                    قوائم التشغيل الكاملة
+                    كل الفيديوهات
                   </h2>
                   <button
                     type="button"
                     onClick={openPlaylistsPage}
                     className="inline-flex items-center gap-1 text-xs font-extrabold text-[#007A3D] hover:underline dark:text-[#d4a843] sm:text-sm"
                   >
-                    عرض جميع القوائم
+                    عرض كل الفيديوهات
                     <ChevronLeft className="h-4 w-4" />
                   </button>
                 </div>
@@ -1415,6 +1434,17 @@ export default function App() {
         )}
       </main>
 
+      {/* سجل الزوار أسفل الموقع */}
+      {!loadingInitial &&
+        activeView !== 'admin-dashboard' &&
+        activeView !== 'admin-login' && (
+          <GuestbookSection
+            isAdmin={Boolean(loggedAdmin)}
+            onNotify={showToast}
+            onCountChange={setGuestbookCount}
+          />
+        )}
+
       {/* ========================================== */}
       {/* التذييل (Footer) ومدخل الإدارة */}
       {/* ========================================== */}
@@ -1451,7 +1481,7 @@ export default function App() {
                     onClick={openPlaylistsPage}
                     className="transition-colors hover:text-[#007A3D] dark:hover:text-[#d4a843]"
                   >
-                    قوائم التشغيل الكاملة
+                    كل الفيديوهات
                   </button>
                 </li>
                 <li>
@@ -1495,6 +1525,16 @@ export default function App() {
                   >
                     <Mail className="h-3.5 w-3.5" />
                     تواصل معنا
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={scrollToGuestbook}
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-[#007A3D] dark:hover:text-[#d4a843]"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    سجل الزوار
                   </button>
                 </li>
                 <li>
@@ -1548,6 +1588,27 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* أيقونة سجل الزوار الظاهرة أسفل الموقع للانتقال السريع وكتابة الآراء */}
+      {!loadingInitial &&
+        activeView !== 'admin-dashboard' &&
+        activeView !== 'admin-login' && (
+          <button
+            type="button"
+            onClick={scrollToGuestbook}
+            aria-label="سجل الزوار"
+            title="سجل الزوار — اكتب رأيك في المنصة"
+            className="fixed bottom-4 left-4 z-30 inline-flex items-center gap-2 rounded-full border border-[#007A3D]/30 bg-[#007A3D] px-3.5 py-2.5 text-xs font-extrabold text-white shadow-xl transition-transform hover:-translate-y-0.5 hover:bg-[#006332] dark:border-[#d4a843]/40 dark:bg-[#d4a843] dark:text-[#0b0f14] dark:hover:bg-[#c59a36]"
+          >
+            <BookOpen className="h-4 w-4 shrink-0" />
+            <span>سجل الزوار</span>
+            {guestbookCount > 0 && (
+              <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums dark:bg-black/15">
+                {guestbookCount}
+              </span>
+            )}
+          </button>
+        )}
 
       {/* صورة علم السودان في زاوية الموقع (غير تفاعلية ولا تحجب أي أزرار) */}
       {settings.flagCornerEnabled !== false &&

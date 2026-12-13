@@ -535,6 +535,38 @@
         }
       },
       "required": ["playlistDocId", "dataUrl", "updatedAt"]
+    },
+    "GuestbookEntry": {
+      "title": "GuestbookEntry",
+      "description": "Public visitor guestbook feedback entry automatically retained for 7 days (1 week) and then deleted.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document identifier matching path wildcard.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visitorName": {
+          "type": "string",
+          "description": "Public display name entered by the visitor (no contact PII).",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "comment": {
+          "type": "string",
+          "description": "Visitor feedback comment about the platform.",
+          "minLength": 2,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when posted; expires 7 days after creation."
+        }
+      },
+      "required": ["id", "visitorName", "comment", "createdAt"]
     }
   },
   "firestore": {
@@ -565,6 +597,10 @@
     "/messages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },
       "description": "Visitor contact submissions (write-only for public visitors, read/update/delete exclusively for verified admins)."
+    },
+    "/guestbook/{entryId}": {
+      "schema": { "$ref": "#/entities/GuestbookEntry" },
+      "description": "Public visitor guestbook comments kept for 7 days and purged automatically once expired."
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminUser" },

@@ -52,10 +52,10 @@ export function PlaylistCard({
           </span>
         )}
 
-        {/* شارة قائمة التشغيل الكاملة */}
+        {/* شارة كل الفيديوهات */}
         <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-md bg-[#007A3D]/90 px-2.5 py-1 text-[11px] font-extrabold text-white backdrop-blur-sm dark:bg-[#d4a843]/95 dark:text-[#0b0f14]">
           <ListVideo className="h-3.5 w-3.5" />
-          قائمة تشغيل كاملة
+          كل الفيديوهات
         </span>
       </div>
 

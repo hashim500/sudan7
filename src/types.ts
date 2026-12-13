@@ -97,6 +97,14 @@ export interface ContactMessage {
   createdAt: string;
 }
 
+export interface GuestbookEntry {
+  id: string;
+  visitorName: string;
+  comment: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
 export interface AdminProfile {
   id: string;
   email?: string;
