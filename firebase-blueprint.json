@@ -46,6 +46,47 @@
           "description": "Terms of use modal text.",
           "maxLength": 4000
         },
+        "tickerEnabled": {
+          "type": "boolean",
+          "description": "Whether the moving admin announcement bar is visible on public pages."
+        },
+        "tickerText": {
+          "type": "string",
+          "description": "Announcement copy displayed in the moving marquee bar.",
+          "maxLength": 1000
+        },
+        "celebrationEnabled": {
+          "type": "boolean",
+          "description": "Whether the top occasion/celebration banner is displayed."
+        },
+        "celebrationOccasion": {
+          "type": "string",
+          "description": "Selected occasion theme preset.",
+          "enum": ["national", "independence", "eid_fitr", "eid_adha", "ramadan", "custom"]
+        },
+        "celebrationTitle": {
+          "type": "string",
+          "description": "Headline text shown in the top celebration banner.",
+          "maxLength": 200
+        },
+        "celebrationSubtitle": {
+          "type": "string",
+          "description": "Secondary subtitle shown in the top celebration banner.",
+          "maxLength": 400
+        },
+        "heroSliderMode": {
+          "type": "string",
+          "description": "Whether home hero slides are selected automatically or curated manually by admins.",
+          "enum": ["auto", "manual"]
+        },
+        "heroSliderIds": {
+          "type": "array",
+          "description": "Bounded list (max 10) of video or playlist IDs selected by admin for the hero slider."
+        },
+        "flagCornerEnabled": {
+          "type": "boolean",
+          "description": "Whether the Sudanese flag corner emblem is shown."
+        },
         "seeded": {
           "type": "boolean",
           "description": "Indicates that default starter catalog records have been initialized."
@@ -65,6 +106,15 @@
         "copyrightText",
         "privacyPolicy",
         "termsOfUse",
+        "tickerEnabled",
+        "tickerText",
+        "celebrationEnabled",
+        "celebrationOccasion",
+        "celebrationTitle",
+        "celebrationSubtitle",
+        "heroSliderMode",
+        "heroSliderIds",
+        "flagCornerEnabled",
         "seeded",
         "updatedAt"
       ]

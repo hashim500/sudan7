@@ -100,10 +100,41 @@ function clampOrder(val: unknown, fallback: number, max: number): number {
   return Math.max(1, Math.min(max, n));
 }
 
+const VALID_OCCASIONS = new Set<SiteSettings['celebrationOccasion']>([
+  'national',
+  'independence',
+  'eid_fitr',
+  'eid_adha',
+  'ramadan',
+  'custom',
+]);
+
 function sanitizeSettingsInput(
   input: Partial<SiteSettings>,
   base: SiteSettings = INITIAL_SETTINGS
 ): SiteSettings {
+  const rawSliderIds = Array.isArray(input.heroSliderIds)
+    ? input.heroSliderIds
+    : base.heroSliderIds;
+  const heroSliderIds: string[] = [];
+  for (const rawId of rawSliderIds) {
+    if (
+      typeof rawId === 'string' &&
+      SAFE_SHORT_ID_RE.test(rawId.trim()) &&
+      !heroSliderIds.includes(rawId.trim())
+    ) {
+      heroSliderIds.push(rawId.trim());
+    }
+    if (heroSliderIds.length >= 10) break;
+  }
+
+  const rawOccasion = input.celebrationOccasion;
+  const celebrationOccasion =
+    typeof rawOccasion === 'string' &&
+    VALID_OCCASIONS.has(rawOccasion as SiteSettings['celebrationOccasion'])
+      ? (rawOccasion as SiteSettings['celebrationOccasion'])
+      : base.celebrationOccasion;
+
   return {
     siteName:
       typeof input.siteName === 'string' && input.siteName.trim()
@@ -137,6 +168,36 @@ function sanitizeSettingsInput(
       typeof input.termsOfUse === 'string'
         ? input.termsOfUse.trim().slice(0, 4000)
         : base.termsOfUse,
+    tickerEnabled:
+      typeof input.tickerEnabled === 'boolean'
+        ? input.tickerEnabled
+        : base.tickerEnabled,
+    tickerText:
+      typeof input.tickerText === 'string'
+        ? input.tickerText.trim().slice(0, 1000)
+        : base.tickerText,
+    celebrationEnabled:
+      typeof input.celebrationEnabled === 'boolean'
+        ? input.celebrationEnabled
+        : base.celebrationEnabled,
+    celebrationOccasion,
+    celebrationTitle:
+      typeof input.celebrationTitle === 'string'
+        ? input.celebrationTitle.trim().slice(0, 200)
+        : base.celebrationTitle,
+    celebrationSubtitle:
+      typeof input.celebrationSubtitle === 'string'
+        ? input.celebrationSubtitle.trim().slice(0, 400)
+        : base.celebrationSubtitle,
+    heroSliderMode:
+      input.heroSliderMode === 'manual' || input.heroSliderMode === 'auto'
+        ? input.heroSliderMode
+        : base.heroSliderMode,
+    heroSliderIds,
+    flagCornerEnabled:
+      typeof input.flagCornerEnabled === 'boolean'
+        ? input.flagCornerEnabled
+        : base.flagCornerEnabled,
   };
 }
 

@@ -12,6 +12,14 @@ export type ViewMode =
   | 'admin-login'
   | 'admin-dashboard';
 
+export type CelebrationOccasion =
+  | 'national'
+  | 'independence'
+  | 'eid_fitr'
+  | 'eid_adha'
+  | 'ramadan'
+  | 'custom';
+
 export interface SiteSettings {
   siteName: string;
   tagline: string;
@@ -21,6 +29,15 @@ export interface SiteSettings {
   copyrightText: string;
   privacyPolicy: string;
   termsOfUse: string;
+  tickerEnabled: boolean;
+  tickerText: string;
+  celebrationEnabled: boolean;
+  celebrationOccasion: CelebrationOccasion;
+  celebrationTitle: string;
+  celebrationSubtitle: string;
+  heroSliderMode: 'auto' | 'manual';
+  heroSliderIds: string[];
+  flagCornerEnabled: boolean;
 }
 
 export interface Category {

@@ -905,8 +905,9 @@ async function startServer() {
 
   // Admin Site Settings
   app.put('/api/admin/settings', requireAdmin, (req, res) => {
-    const patch = req.body || {};
+    const patch = (req.body || {}) as Partial<SiteSettings>;
     db.settings = {
+      ...db.settings,
       siteName:
         typeof patch.siteName === 'string' && patch.siteName.trim()
           ? patch.siteName.trim().slice(0, 120)
@@ -939,6 +940,43 @@ async function startServer() {
         typeof patch.termsOfUse === 'string'
           ? patch.termsOfUse.trim().slice(0, 4000)
           : db.settings.termsOfUse,
+      tickerEnabled:
+        typeof patch.tickerEnabled === 'boolean'
+          ? patch.tickerEnabled
+          : db.settings.tickerEnabled,
+      tickerText:
+        typeof patch.tickerText === 'string'
+          ? patch.tickerText.trim().slice(0, 1000)
+          : db.settings.tickerText,
+      celebrationEnabled:
+        typeof patch.celebrationEnabled === 'boolean'
+          ? patch.celebrationEnabled
+          : db.settings.celebrationEnabled,
+      celebrationOccasion:
+        typeof patch.celebrationOccasion === 'string'
+          ? patch.celebrationOccasion
+          : db.settings.celebrationOccasion,
+      celebrationTitle:
+        typeof patch.celebrationTitle === 'string'
+          ? patch.celebrationTitle.trim().slice(0, 200)
+          : db.settings.celebrationTitle,
+      celebrationSubtitle:
+        typeof patch.celebrationSubtitle === 'string'
+          ? patch.celebrationSubtitle.trim().slice(0, 400)
+          : db.settings.celebrationSubtitle,
+      heroSliderMode:
+        patch.heroSliderMode === 'manual' || patch.heroSliderMode === 'auto'
+          ? patch.heroSliderMode
+          : db.settings.heroSliderMode,
+      heroSliderIds: Array.isArray(patch.heroSliderIds)
+        ? patch.heroSliderIds
+            .filter((x): x is string => typeof x === 'string')
+            .slice(0, 10)
+        : db.settings.heroSliderIds,
+      flagCornerEnabled:
+        typeof patch.flagCornerEnabled === 'boolean'
+          ? patch.flagCornerEnabled
+          : db.settings.flagCornerEnabled,
     };
     saveDb();
     res.json({ settings: db.settings });
@@ -1044,6 +1082,7 @@ async function startServer() {
     if (backup.settings && typeof backup.settings === 'object') {
       const s = backup.settings as Partial<SiteSettings>;
       db.settings = {
+        ...db.settings,
         siteName:
           typeof s.siteName === 'string' && s.siteName.trim()
             ? s.siteName.trim().slice(0, 120)
@@ -1076,6 +1115,43 @@ async function startServer() {
           typeof s.termsOfUse === 'string'
             ? s.termsOfUse.trim().slice(0, 4000)
             : db.settings.termsOfUse,
+        tickerEnabled:
+          typeof s.tickerEnabled === 'boolean'
+            ? s.tickerEnabled
+            : db.settings.tickerEnabled,
+        tickerText:
+          typeof s.tickerText === 'string'
+            ? s.tickerText.trim().slice(0, 1000)
+            : db.settings.tickerText,
+        celebrationEnabled:
+          typeof s.celebrationEnabled === 'boolean'
+            ? s.celebrationEnabled
+            : db.settings.celebrationEnabled,
+        celebrationOccasion:
+          typeof s.celebrationOccasion === 'string'
+            ? s.celebrationOccasion
+            : db.settings.celebrationOccasion,
+        celebrationTitle:
+          typeof s.celebrationTitle === 'string'
+            ? s.celebrationTitle.trim().slice(0, 200)
+            : db.settings.celebrationTitle,
+        celebrationSubtitle:
+          typeof s.celebrationSubtitle === 'string'
+            ? s.celebrationSubtitle.trim().slice(0, 400)
+            : db.settings.celebrationSubtitle,
+        heroSliderMode:
+          s.heroSliderMode === 'manual' || s.heroSliderMode === 'auto'
+            ? s.heroSliderMode
+            : db.settings.heroSliderMode,
+        heroSliderIds: Array.isArray(s.heroSliderIds)
+          ? s.heroSliderIds
+              .filter((x): x is string => typeof x === 'string')
+              .slice(0, 10)
+          : db.settings.heroSliderIds,
+        flagCornerEnabled:
+          typeof s.flagCornerEnabled === 'boolean'
+            ? s.flagCornerEnabled
+            : db.settings.flagCornerEnabled,
       };
     }
 

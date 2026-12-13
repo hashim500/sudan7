@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   Clock,
+  Eye,
   Film,
   FolderOpen,
   ListVideo,
@@ -15,7 +16,6 @@ import {
   Search,
   Share2,
   Shield,
-  Sparkles,
   Star,
   Sun,
   TrendingUp,
@@ -23,7 +23,11 @@ import {
 } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { AdminLoginPage } from './components/AdminLoginPage.tsx';
+import { AnnouncementTicker } from './components/AnnouncementTicker.tsx';
+import { CategoryCardsStrip } from './components/CategoryCardsStrip.tsx';
+import { CelebrationBanner } from './components/CelebrationBanner.tsx';
 import { ContactPage } from './components/ContactPage.tsx';
+import { HeroShowcase } from './components/HeroShowcase.tsx';
 import { PlaylistCard } from './components/PlaylistCard.tsx';
 import { SmartThumbnail } from './components/SmartThumbnail.tsx';
 import { VideoCard } from './components/VideoCard.tsx';
@@ -418,8 +422,9 @@ export default function App() {
     return list;
   }, [visiblePlaylists, selectedCategory, searchQuery, sortMode, categories]);
 
-  const featuredVideos = useMemo(
-    () => visibleVideos.filter((v) => v.featured),
+  const popularVideos = useMemo(
+    () =>
+      [...visibleVideos].sort((a, b) => (b.views || 0) - (a.views || 0)),
     [visibleVideos]
   );
 
@@ -562,6 +567,11 @@ export default function App() {
           )}
           <span>{toast.message}</span>
         </div>
+      )}
+
+      {/* شريط الاحتفاليات والمناسبات أعلى الموقع (قابل للإخفاء من الإدارة) */}
+      {activeView !== 'admin-dashboard' && activeView !== 'admin-login' && (
+        <CelebrationBanner settings={settings} />
       )}
 
       {/* ========================================== */}
@@ -852,10 +862,18 @@ export default function App() {
         )}
       </header>
 
+      {/* شريط إعلانات الإدارة المتحرك */}
+      {activeView !== 'admin-dashboard' && activeView !== 'admin-login' && (
+        <AnnouncementTicker
+          enabled={settings.tickerEnabled}
+          text={settings.tickerText}
+        />
+      )}
+
       {/* ========================================== */}
       {/* المحتوى الرئيسي */}
       {/* ========================================== */}
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         {loadingInitial ? (
           <div className="space-y-6 py-8">
             <div className="h-8 w-64 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
@@ -1250,200 +1268,97 @@ export default function App() {
           </div>
         ) : (
           /* ========================================== */
-          /* الصفحة الرئيسية (Home) — بدون عرض قوائم الأقسام أو الأكثر مشاهدة */
+          /* الصفحة الرئيسية (Home) — تصميم البوابة مع السلايدر ومختاراتنا والأقسام الملونة وأشهر الفيديوهات */
           /* ========================================== */
-          <div className="space-y-12">
-            {/* الترويسة الترحيبية */}
-            <section className="space-y-2.5">
-              <p className="flex items-center gap-1.5 text-xs font-bold text-[#007A3D] dark:text-[#d4a843]">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>{settings.tagline}</span>
-              </p>
-              <h1 className="max-w-3xl text-2xl font-extrabold leading-tight text-slate-900 dark:text-white sm:text-4xl">
-                {settings.heroTitle}
-              </h1>
-              <p className="max-w-3xl text-sm leading-relaxed text-slate-600 dark:text-slate-400 sm:text-base">
-                {settings.heroSubtitle}
-              </p>
-            </section>
+          <div className="space-y-10">
+            {/* 1. السلايدر الرئيسي للفيديوهات والمواضيع البارزة + بطاقة مختاراتنا على اليسار */}
+            <HeroShowcase
+              sliderMode={settings.heroSliderMode || 'auto'}
+              sliderIds={settings.heroSliderIds || []}
+              videos={visibleVideos}
+              playlists={visiblePlaylists}
+              getCategoryName={getCategoryName}
+              onSelectVideo={handleOpenVideo}
+              onSelectPlaylist={handleOpenPlaylist}
+              onBrowseMore={openBrowsePage}
+            />
 
-            {/* أزرار الدخول إلى الصفحات الخاصة للأقسام والأكثر مشاهدة */}
-            <nav
-              aria-label="دخول صفحات الأقسام"
-              className="no-scrollbar flex items-center gap-2 overflow-x-auto py-1"
-            >
-              <button
-                type="button"
-                onClick={openBrowsePage}
-                className="shrink-0 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 transition-colors hover:border-[#007A3D] hover:text-[#007A3D] dark:border-slate-800 dark:bg-[#131a24] dark:text-slate-200 dark:hover:border-[#d4a843]/50 dark:hover:text-[#d4a843]"
-              >
-                المكتبة الكاملة ({visibleVideos.length})
-              </button>
-              {visiblePlaylists.length > 0 && (
-                <button
-                  type="button"
-                  onClick={openPlaylistsPage}
-                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#007A3D]/40 bg-[#007A3D]/10 px-4 py-2 text-sm font-bold text-[#007A3D] transition-colors hover:bg-[#007A3D]/20 dark:border-[#d4a843]/40 dark:bg-[#d4a843]/15 dark:text-[#d4a843]"
-                >
-                  <ListVideo className="h-4 w-4" />
-                  قوائم التشغيل ({visiblePlaylists.length})
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={openPopularPage}
-                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 transition-colors hover:border-[#C8102E] hover:text-[#C8102E] dark:border-slate-800 dark:bg-[#131a24] dark:text-slate-200 dark:hover:border-[#C8102E]"
-              >
-                <TrendingUp className="h-4 w-4 text-[#C8102E]" />
-                الأكثر مشاهدة
-              </button>
-              {sortedCategories.map((cat) => {
-                const count = visibleVideos.filter(
-                  (v) => v.categoryId === cat.id
-                ).length;
-                return (
+            {/* 2. الأقسام على شكل بطاقات صغيرة ملونة (تفتح الصفحات الخاصة بكل قسم) */}
+            <CategoryCardsStrip
+              categories={sortedCategories}
+              getCategoryCount={(catId) =>
+                visibleVideos.filter((v) => v.categoryId === catId).length
+              }
+              onSelectCategory={openCategoryPage}
+            />
+
+            {/* 3. أشهر الفيديوهات */}
+            {popularVideos.length > 0 && (
+              <section className="space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+                  <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white sm:text-xl">
+                    <Star className="h-5 w-5 fill-[#007A3D] text-[#007A3D] dark:fill-[#d4a843] dark:text-[#d4a843]" />
+                    أشهر الفيديوهات
+                  </h2>
                   <button
                     type="button"
-                    key={cat.id}
-                    onClick={() => openCategoryPage(cat.id)}
-                    className="shrink-0 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 transition-colors hover:border-[#007A3D] hover:text-[#007A3D] dark:border-slate-800 dark:bg-[#131a24] dark:text-slate-200 dark:hover:border-[#d4a843]/50 dark:hover:text-[#d4a843]"
+                    onClick={openPopularPage}
+                    className="inline-flex items-center gap-1 text-xs font-extrabold text-[#007A3D] hover:underline dark:text-[#d4a843] sm:text-sm"
                   >
-                    {cat.name} ({count})
+                    عرض الكل
+                    <ChevronLeft className="h-4 w-4" />
                   </button>
-                );
-              })}
-            </nav>
-
-            {/* 1. قسم البطل للفيديوهات المميزة */}
-            {featuredVideos.length > 0 && (
-              <section
-                aria-label="الفيديوهات المميزة"
-                className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]"
-              >
-                {/* الفيديو المميز الرئيسي */}
-                <div
-                  onClick={() => handleOpenVideo(featuredVideos[0])}
-                  className="group relative isolate flex min-h-[340px] cursor-pointer flex-col justify-end overflow-hidden rounded-2xl border border-slate-300 bg-white p-6 shadow-xl dark:border-[#d4a843]/35 dark:bg-[#131a24] sm:min-h-[430px] sm:p-8"
-                >
-                  <SmartThumbnail
-                    video={featuredVideos[0]}
-                    priority
-                    className="absolute inset-0 -z-10 transition-transform duration-700 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/55 to-transparent dark:from-[#0b0f14] dark:via-[#0b0f14]/65" />
-
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-200">
-                      <span className="inline-flex items-center gap-1 rounded bg-[#C8102E] px-2.5 py-0.5 text-white">
-                        <Star className="h-3 w-3 fill-current" />
-                        فيديو مميز
-                      </span>
-                      <span>·</span>
-                      <span className="text-[#d4a843]">
-                        {getCategoryName(featuredVideos[0].categoryId)}
-                      </span>
-                    </div>
-
-                    <h2 className="line-clamp-2 max-w-2xl text-2xl font-extrabold leading-snug text-white sm:text-3xl">
-                      {featuredVideos[0].title}
-                    </h2>
-
-                    <p className="line-clamp-2 max-w-xl text-sm text-slate-200">
-                      {featuredVideos[0].description}
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-4 pt-2">
-                      <span className="inline-flex items-center gap-2 rounded-lg bg-[#007A3D] px-6 py-2.5 text-sm font-extrabold text-white shadow-md transition-transform group-hover:scale-105 dark:bg-[#d4a843] dark:text-[#0b0f14]">
-                        <Play className="h-4 w-4 fill-current" />
-                        شاهد الآن
-                      </span>
-                      <span className="text-xs font-medium tabular-nums text-slate-200">
-                        {formatViews(featuredVideos[0].views)} ·{' '}
-                        {formatDateArabic(featuredVideos[0].publishedAt)}
-                      </span>
-                    </div>
-                  </div>
                 </div>
 
-                {/* القائمة الجانبية للفيديوهات المميزة */}
-                <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800/90 dark:bg-[#131a24]">
-                  <h3 className="flex items-center gap-2 px-1 text-sm font-extrabold text-[#007A3D] dark:text-[#d4a843]">
-                    <Sparkles className="h-4 w-4" />
-                    مختارات الإدارة المميزة
-                  </h3>
-                  <div className="flex-1 space-y-2.5">
-                    {featuredVideos.slice(1, 5).map((v) => (
-                      <div
-                        key={v.id}
-                        onClick={() => handleOpenVideo(v)}
-                        className="group flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5 transition-colors hover:border-[#007A3D] hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#0b0f14]/80 dark:hover:border-[#d4a843]/40 dark:hover:bg-[#0b0f14]"
-                      >
-                        <div className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-slate-200 dark:bg-[#131a24] sm:w-32">
-                          <SmartThumbnail video={v} />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+                  {popularVideos.slice(0, 5).map((v) => (
+                    <article
+                      key={v.id}
+                      onClick={() => handleOpenVideo(v)}
+                      className="group cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white transition-all duration-200 hover:-translate-y-1 hover:border-[#007A3D] hover:shadow-lg dark:border-slate-800/90 dark:bg-[#131a24] dark:hover:border-[#d4a843]/50"
+                    >
+                      <div className="relative aspect-video w-full overflow-hidden bg-slate-100 dark:bg-[#0b0f14]">
+                        <SmartThumbnail
+                          video={v}
+                          className="transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 transition-opacity group-hover:opacity-100">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#007A3D] text-white shadow-md dark:bg-[#d4a843] dark:text-[#0b0f14]">
+                            <Play className="mr-0.5 h-4 w-4 fill-current" />
+                          </div>
                         </div>
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <span className="block text-[11px] font-bold text-[#007A3D] dark:text-[#d4a843]">
-                            {getCategoryName(v.categoryId)}
-                          </span>
-                          <h4 className="line-clamp-2 text-xs font-bold leading-relaxed text-slate-900 group-hover:text-[#007A3D] dark:text-slate-100 dark:group-hover:text-[#d4a843] sm:text-sm">
-                            {v.title}
-                          </h4>
-                          <span className="block text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-                            {formatViews(v.views)}
-                          </span>
-                        </div>
+                        <span className="absolute bottom-2 left-2 rounded bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                          {getCategoryName(v.categoryId)}
+                        </span>
                       </div>
-                    ))}
-                  </div>
+
+                      <div className="space-y-1.5 p-3">
+                        <h3 className="line-clamp-2 text-sm font-extrabold leading-snug text-slate-900 transition-colors group-hover:text-[#007A3D] dark:text-slate-100 dark:group-hover:text-[#d4a843]">
+                          {v.title}
+                        </h3>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+                          <Eye className="h-3.5 w-3.5 text-[#007A3D] dark:text-[#d4a843]" />
+                          {formatViews(v.views)}
+                        </span>
+                      </div>
+                    </article>
+                  ))}
                 </div>
               </section>
             )}
 
-            {/* 2. أحدث الفيديوهات المنشورة */}
-            <section className="space-y-5">
-              <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2.5 text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">
-                  <Clock className="h-5 w-5 text-[#007A3D] dark:text-[#d4a843]" />
-                  أحدث الفيديوهات المنشورة
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSortMode('latest');
-                    setSelectedCategory('all');
-                    setActiveView('browse');
-                    window.location.hash = 'browse';
-                  }}
-                  className="inline-flex items-center gap-1 text-sm font-bold text-[#007A3D] hover:underline dark:text-[#d4a843]"
-                >
-                  عرض الكل
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {latestVideos.slice(0, 6).map((v) => (
-                  <VideoCard
-                    key={v.id}
-                    video={v}
-                    categoryName={getCategoryName(v.categoryId)}
-                    onSelect={handleOpenVideo}
-                  />
-                ))}
-              </div>
-            </section>
-
-            {/* 2.5. قوائم التشغيل الكاملة */}
+            {/* 4. قوائم التشغيل الكاملة */}
             {visiblePlaylists.length > 0 && (
               <section className="space-y-5">
-                <div className="flex items-center justify-between">
-                  <h2 className="flex items-center gap-2.5 text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+                  <h2 className="flex items-center gap-2.5 text-lg font-extrabold text-slate-900 dark:text-white sm:text-xl">
                     <ListVideo className="h-5 w-5 text-[#007A3D] dark:text-[#d4a843]" />
                     قوائم التشغيل الكاملة
                   </h2>
                   <button
                     type="button"
                     onClick={openPlaylistsPage}
-                    className="inline-flex items-center gap-1 text-sm font-bold text-[#007A3D] hover:underline dark:text-[#d4a843]"
+                    className="inline-flex items-center gap-1 text-xs font-extrabold text-[#007A3D] hover:underline dark:text-[#d4a843] sm:text-sm"
                   >
                     عرض جميع القوائم
                     <ChevronLeft className="h-4 w-4" />
@@ -1462,59 +1377,40 @@ export default function App() {
               </section>
             )}
 
-            {/* 3. بوابات الدخول للصفحات الخاصة للأقسام والأكثر مشاهدة (روابط فقط دون عرض الفيديوهات في الرئيسية) */}
-            <section className="space-y-4 border-t border-slate-200 pt-8 dark:border-slate-800/80">
-              <div className="space-y-1">
-                <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
-                  تصفح أقسام المنصة
-                </h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  اختر القسم المناسب للدخول إلى صفحته الخاصة واستعراض جميع
-                  فيديوهاته.
-                </p>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                <button
-                  type="button"
-                  onClick={openPopularPage}
-                  className="group flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 text-right transition-all hover:border-[#C8102E] dark:border-slate-800 dark:bg-[#131a24] dark:hover:border-[#C8102E]"
-                >
-                  <div>
-                    <span className="block text-sm font-extrabold text-slate-900 group-hover:text-[#C8102E] dark:text-white">
-                      الأكثر مشاهدة
-                    </span>
-                    <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-                      صفحة خاصة
-                    </span>
-                  </div>
-                  <ChevronLeft className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#C8102E]" />
-                </button>
-
-                {sortedCategories.map((cat) => {
-                  const count = visibleVideos.filter(
-                    (v) => v.categoryId === cat.id
-                  ).length;
-                  return (
-                    <button
-                      type="button"
-                      key={cat.id}
-                      onClick={() => openCategoryPage(cat.id)}
-                      className="group flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 text-right transition-all hover:border-[#007A3D] dark:border-slate-800 dark:bg-[#131a24] dark:hover:border-[#d4a843]"
-                    >
-                      <div>
-                        <span className="block text-sm font-extrabold text-slate-900 group-hover:text-[#007A3D] dark:text-white dark:group-hover:text-[#d4a843]">
-                          {cat.name}
-                        </span>
-                        <span className="mt-1 block text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                          {count} فيديو
-                        </span>
-                      </div>
-                      <ChevronLeft className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#007A3D] dark:group-hover:text-[#d4a843]" />
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+            {/* 5. أحدث الفيديوهات المنشورة */}
+            {latestVideos.length > 0 && (
+              <section className="space-y-5">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+                  <h2 className="flex items-center gap-2.5 text-lg font-extrabold text-slate-900 dark:text-white sm:text-xl">
+                    <Clock className="h-5 w-5 text-[#007A3D] dark:text-[#d4a843]" />
+                    أحدث الفيديوهات المنشورة
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSortMode('latest');
+                      setSelectedCategory('all');
+                      setActiveView('browse');
+                      window.location.hash = 'browse';
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-extrabold text-[#007A3D] hover:underline dark:text-[#d4a843] sm:text-sm"
+                  >
+                    عرض الكل
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {latestVideos.slice(0, 6).map((v) => (
+                    <VideoCard
+                      key={v.id}
+                      video={v}
+                      categoryName={getCategoryName(v.categoryId)}
+                      onSelect={handleOpenVideo}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         )}
       </main>
@@ -1652,6 +1548,23 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* صورة علم السودان في زاوية الموقع (غير تفاعلية ولا تحجب أي أزرار) */}
+      {settings.flagCornerEnabled !== false &&
+        activeView !== 'admin-dashboard' &&
+        activeView !== 'admin-login' && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed bottom-3 right-3 z-20 hidden select-none overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-xl backdrop-blur-sm sm:block dark:border-white/20 dark:bg-white/95"
+          >
+            <img
+              src="/assets/aistudio/81148d1ef1db5dedbabbc093d21ea25e_6b0b23ff.jpg"
+              alt=""
+              draggable={false}
+              className="h-20 w-32 -scale-x-100 select-none object-cover lg:h-24 lg:w-36"
+            />
+          </div>
+        )}
 
       {/* نافذة سياسة الخصوصية وشروط الاستخدام */}
       {legalModal && (

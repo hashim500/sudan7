@@ -84,12 +84,16 @@ service cloud.firestore {
       return data.keys().hasAll([
           'siteName', 'tagline', 'heroTitle', 'heroSubtitle',
           'aboutText', 'copyrightText', 'privacyPolicy', 'termsOfUse',
-          'seeded', 'updatedAt'
+          'tickerEnabled', 'tickerText', 'celebrationEnabled', 'celebrationOccasion',
+          'celebrationTitle', 'celebrationSubtitle', 'heroSliderMode', 'heroSliderIds',
+          'flagCornerEnabled', 'seeded', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'siteName', 'tagline', 'heroTitle', 'heroSubtitle',
           'aboutText', 'copyrightText', 'privacyPolicy', 'termsOfUse',
-          'seeded', 'updatedAt'
+          'tickerEnabled', 'tickerText', 'celebrationEnabled', 'celebrationOccasion',
+          'celebrationTitle', 'celebrationSubtitle', 'heroSliderMode', 'heroSliderIds',
+          'flagCornerEnabled', 'seeded', 'updatedAt'
         ])
         && data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 120
         && data.tagline is string && data.tagline.size() <= 200
@@ -99,6 +103,24 @@ service cloud.firestore {
         && data.copyrightText is string && data.copyrightText.size() <= 200
         && data.privacyPolicy is string && data.privacyPolicy.size() <= 4000
         && data.termsOfUse is string && data.termsOfUse.size() <= 4000
+        && data.tickerEnabled is bool
+        && data.tickerText is string && data.tickerText.size() <= 1000
+        && data.celebrationEnabled is bool
+        && data.celebrationOccasion is string
+        && data.celebrationOccasion in ['national', 'independence', 'eid_fitr', 'eid_adha', 'ramadan', 'custom']
+        && data.celebrationTitle is string && data.celebrationTitle.size() <= 200
+        && data.celebrationSubtitle is string && data.celebrationSubtitle.size() <= 400
+        && data.heroSliderMode is string && data.heroSliderMode in ['auto', 'manual']
+        && data.heroSliderIds is list
+        && data.heroSliderIds.size() <= 10
+        && (
+          data.heroSliderIds.size() == 0
+          || (
+            isValidShortId(data.heroSliderIds[0])
+            && isValidShortId(data.heroSliderIds[data.heroSliderIds.size() - 1])
+          )
+        )
+        && data.flagCornerEnabled is bool
         && data.seeded is bool
         && data.updatedAt is timestamp;
     }
@@ -258,7 +280,9 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'siteName', 'tagline', 'heroTitle', 'heroSubtitle',
           'aboutText', 'copyrightText', 'privacyPolicy', 'termsOfUse',
-          'seeded', 'updatedAt'
+          'tickerEnabled', 'tickerText', 'celebrationEnabled', 'celebrationOccasion',
+          'celebrationTitle', 'celebrationSubtitle', 'heroSliderMode', 'heroSliderIds',
+          'flagCornerEnabled', 'seeded', 'updatedAt'
         ])
         && isAdmin();
       allow delete: if false;

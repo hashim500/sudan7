@@ -34,6 +34,26 @@
   scrollbar-width: none;
 }
 
+@keyframes sudantubeTickerRtl {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.ticker-marquee-track {
+  display: inline-block;
+  white-space: nowrap;
+  will-change: transform;
+  animation: sudantubeTickerRtl 28s linear infinite;
+}
+
+.ticker-marquee-wrapper:hover .ticker-marquee-track {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -42,5 +62,11 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .ticker-marquee-track {
+    animation: none !important;
+    transform: none !important;
+    white-space: normal;
   }
 }

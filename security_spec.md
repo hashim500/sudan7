@@ -11,7 +11,7 @@
 8. **Safe Media & YouTube URLs**: `youtubeId` must match `^[a-zA-Z0-9_\-]{11}$`, `youtubeUrl` must match `^https://www\.youtube\.com/watch\?v=[a-zA-Z0-9_\-]{11}$`, `customThumbnail` blocks `javascript:`, `vbscript:`, `data:text/html`, and `data:image/svg+xml`, and `/videoThumbnails/{videoId}.dataUrl` accepts only base64 `jpeg|jpg|png|webp` up to `300,000` characters.
 9. **Path Variable Hardening**: Every single-document operation validates the document ID matches `^[a-zA-Z0-9_\-]+$` (<= 128 chars, and <= 64 chars for entity IDs where mirrored in `data.id`).
 10. **Temporal Integrity & Immutability**: All `createdAt` and `updatedAt` timestamps equal `request.time`. On updates, `id` and `createdAt` remain strictly equal to `existing()`.
-11. **Bounded Arrays**: `ContactMessage.replies` is forced empty on public creation and strictly bounded to `<= 50` validated reply maps on admin updates.
+11. **Bounded Arrays**: `ContactMessage.replies` is forced empty on public creation and strictly bounded to `<= 50` validated reply maps on admin updates. `SiteSettings.heroSliderIds` is strictly bounded to `<= 10` valid short IDs.
 12. **Self-Lockout Guard**: Admins cannot delete their own `/admins/{adminId}` document.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads

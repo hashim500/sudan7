@@ -13,6 +13,17 @@ export const INITIAL_SETTINGS: SiteSettings = {
     'نحن في منصة سودان تيوب نحترم خصوصية زوارنا الكرام. لا نقوم بجمع أي بيانات شخصية حساسة دون موافقتك. البيانات التي ترسلها عبر نموذج التواصل تُستخدم حصرياً للرد على استفساراتك وتحسين جودة المحتوى.',
   termsOfUse:
     'جميع الفيديوهات المعروضة في المنصة تخضع للمراجعة والاختيار من قبل إدارة المنصة لضمان الجودة والفائدة. يُمنع إعادة استخدام الهوية البصرية للمنصة دون إذن مسبق.',
+  tickerEnabled: true,
+  tickerText:
+    'مرحباً بكم في منصة سودان تيوب — شاهدوا أحدث الوثائقيات وقوائم التشغيل السودانية المختارة بعناية ومباشرة داخل المنصة دون مغادرتها.',
+  celebrationEnabled: false,
+  celebrationOccasion: 'national',
+  celebrationTitle: 'كل عام والسودان وأهله بخير وأمان',
+  celebrationSubtitle:
+    'تغطيات وبرامج خاصة بالمناسبات الوطنية والدينية على منصة سودان تيوب.',
+  heroSliderMode: 'auto',
+  heroSliderIds: [],
+  flagCornerEnabled: true,
 };
 
 export const INITIAL_CATEGORIES: Category[] = [

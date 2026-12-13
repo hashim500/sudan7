@@ -120,4 +120,11 @@ assert.ok(
     rules.includes('incoming().replies.size() == 0')
 );
 
-console.log('All 12 Dirty Dozen security rule assertions passed.');
+// 13. Bounded heroSliderIds and validated occasion/mode enums in SiteSettings
+assert.ok(
+  rules.includes('data.heroSliderIds.size() <= 10') &&
+    rules.includes("data.heroSliderMode in ['auto', 'manual']") &&
+    rules.includes("data.celebrationOccasion in ['national', 'independence', 'eid_fitr', 'eid_adha', 'ramadan', 'custom']")
+);
+
+console.log('All security rule assertions passed.');

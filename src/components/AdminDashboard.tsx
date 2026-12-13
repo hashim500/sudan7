@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
+  ArrowDown,
+  ArrowUp,
   BarChart3,
   CheckCircle2,
   Download,
@@ -9,12 +11,15 @@ import {
   Eye,
   EyeOff,
   Film,
+  Flag,
   FolderPlus,
   Image as ImageIcon,
   Key,
   ListVideo,
   LogOut,
+  Megaphone,
   MessageSquare,
+  PartyPopper,
   Plus,
   RotateCcw,
   Search,
@@ -2357,7 +2362,7 @@ export function AdminDashboard({
       )}
 
       {/* ========================================== */}
-      {/* تبويب 4: إعدادات الهوية والصفحات القانونية */}
+      {/* تبويب 4: إعدادات الهوية والواجهة والصفحات القانونية */}
       {/* ========================================== */}
       {tab === 'settings' && (
         <form
@@ -2377,101 +2382,425 @@ export function AdminDashboard({
               setSavingSettings(false);
             }
           }}
-          className="grid gap-6 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#131a24] lg:grid-cols-2"
+          className="space-y-6"
         >
-          <div className="space-y-4">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#007A3D] dark:text-[#d4a843]">
-              <Sparkles className="h-5 w-5" />
-              هوية المنصة ومحتوى الواجهة
-            </h2>
+          {/* شريط الإعلانات المتحرك + الاحتفاليات + علم السودان */}
+          <div className="grid gap-6 lg:grid-cols-2">
+            {/* 1. إعلانات الإدارة المتحركة */}
+            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#131a24]">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-[#C8102E]">
+                  <Megaphone className="h-5 w-5" />
+                  شريط إعلانات الإدارة المتحرك
+                </h2>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(siteForm.tickerEnabled)}
+                    onChange={(e) =>
+                      setSiteForm({
+                        ...siteForm,
+                        tickerEnabled: e.target.checked,
+                      })
+                    }
+                    className="h-4 w-4 accent-[#007A3D]"
+                  />
+                  <span>{siteForm.tickerEnabled ? 'مفعّل' : 'مخفي'}</span>
+                </label>
+              </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
-                اسم المنصة
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  نص الإعلان المتحرك أسفل الشريط العلوي
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  value={siteForm.tickerText || ''}
+                  onChange={(e) =>
+                    setSiteForm({ ...siteForm, tickerText: e.target.value })
+                  }
+                  placeholder="اكتب هنا آخر أخبار المنصة أو إعلانات الإدارة التي تظهر في الشريط المتحرك..."
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 focus:border-[#007A3D] focus:outline-none dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white dark:focus:border-[#d4a843]"
+                />
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-bold text-slate-700 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={siteForm.flagCornerEnabled !== false}
+                  onChange={(e) =>
+                    setSiteForm({
+                      ...siteForm,
+                      flagCornerEnabled: e.target.checked,
+                    })
+                  }
+                  className="h-4 w-4 accent-[#007A3D]"
+                />
+                <Flag className="h-4 w-4 text-[#007A3D] dark:text-[#d4a843]" />
+                <span>إظهار علم وشعار السودان في زاوية الموقع</span>
               </label>
-              <input
-                type="text"
-                required
-                value={siteForm.siteName}
-                onChange={(e) =>
-                  setSiteForm({ ...siteForm, siteName: e.target.value })
-                }
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
-              />
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
-                الشعار النصي الفرعي (Tagline)
-              </label>
-              <input
-                type="text"
-                value={siteForm.tagline}
-                onChange={(e) =>
-                  setSiteForm({ ...siteForm, tagline: e.target.value })
-                }
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
-              />
-            </div>
+            {/* 2. الاحتفاليات والمناسبات أعلى الموقع */}
+            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#131a24]">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-[#007A3D] dark:text-[#d4a843]">
+                  <PartyPopper className="h-5 w-5" />
+                  احتفاليات المنصة أعلى الموقع
+                </h2>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(siteForm.celebrationEnabled)}
+                    onChange={(e) =>
+                      setSiteForm({
+                        ...siteForm,
+                        celebrationEnabled: e.target.checked,
+                      })
+                    }
+                    className="h-4 w-4 accent-[#007A3D]"
+                  />
+                  <span>
+                    {siteForm.celebrationEnabled ? 'ظاهرة أعلى الموقع' : 'مخفية'}
+                  </span>
+                </label>
+              </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
-                العنوان الرئيسي في الصفحة الرئيسية
-              </label>
-              <input
-                type="text"
-                value={siteForm.heroTitle}
-                onChange={(e) =>
-                  setSiteForm({ ...siteForm, heroTitle: e.target.value })
-                }
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
-              />
-            </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  نوع المناسبة والاحتفالية
+                </label>
+                <select
+                  value={siteForm.celebrationOccasion || 'national'}
+                  onChange={(e) => {
+                    const occasion = e.target
+                      .value as SiteSettings['celebrationOccasion'];
+                    const presets: Record<
+                      SiteSettings['celebrationOccasion'],
+                      { title: string; subtitle: string }
+                    > = {
+                      national: {
+                        title: 'كل عام والسودان وأهله بخير وأمان',
+                        subtitle:
+                          'تغطيات وبرامج خاصة بالمناسبات الوطنية على منصة سودان تيوب.',
+                      },
+                      independence: {
+                        title: 'تهنئة بذكرى استقلال السودان المجيد',
+                        subtitle:
+                          'وثائقيات وبرامج وطنية تحتفي بتاريخ السودان ونهضته.',
+                      },
+                      eid_fitr: {
+                        title: 'عيد فطر مبارك — كل عام وأنتم بخير',
+                        subtitle:
+                          'تقبل الله منا ومنكم صالح الأعمال، وأعاده الله على السودان بالخير والبركات.',
+                      },
+                      eid_adha: {
+                        title: 'عيد أضحى مبارك — أضحى سعيد للجميع',
+                        subtitle:
+                          'أجمل التهاني من أسرة منصة سودان تيوب بمناسبة عيد الأضحى المبارك.',
+                      },
+                      ramadan: {
+                        title: 'رمضان كريم — مبارك عليكم الشهر الفضيل',
+                        subtitle:
+                          'تشكيلة مختارة من البرامج الدينية والثقافية الرمضانية داخل المنصة.',
+                      },
+                      custom: {
+                        title: siteForm.celebrationTitle || 'احتفالية خاصة',
+                        subtitle: siteForm.celebrationSubtitle || '',
+                      },
+                    };
+                    const preset = presets[occasion];
+                    setSiteForm({
+                      ...siteForm,
+                      celebrationOccasion: occasion,
+                      celebrationTitle:
+                        occasion === 'custom'
+                          ? siteForm.celebrationTitle
+                          : preset.title,
+                      celebrationSubtitle:
+                        occasion === 'custom'
+                          ? siteForm.celebrationSubtitle
+                          : preset.subtitle,
+                    });
+                  }}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
+                >
+                  <option value="national">مناسبة وطنية سودانية</option>
+                  <option value="independence">عيد الاستقلال</option>
+                  <option value="eid_fitr">عيد الفطر المبارك</option>
+                  <option value="eid_adha">عيد الأضحى المبارك</option>
+                  <option value="ramadan">شهر رمضان المبارك</option>
+                  <option value="custom">مناسبة مخصصة</option>
+                </select>
+              </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
-                النص الترحيبي أسفل العنوان الرئيسي
-              </label>
-              <textarea
-                rows={3}
-                value={siteForm.heroSubtitle}
-                onChange={(e) =>
-                  setSiteForm({ ...siteForm, heroSubtitle: e.target.value })
-                }
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
-                نص حقوق الملكية (Footer)
-              </label>
-              <input
-                type="text"
-                value={siteForm.copyrightText}
-                onChange={(e) =>
-                  setSiteForm({ ...siteForm, copyrightText: e.target.value })
-                }
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
-              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    عنوان الاحتفالية
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={200}
+                    value={siteForm.celebrationTitle || ''}
+                    onChange={(e) =>
+                      setSiteForm({
+                        ...siteForm,
+                        celebrationTitle: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    النص الفرعي للاحتفالية
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={400}
+                    value={siteForm.celebrationSubtitle || ''}
+                    onChange={(e) =>
+                      setSiteForm({
+                        ...siteForm,
+                        celebrationSubtitle: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-col justify-between space-y-4">
+          {/* 3. إعدادات سلايدر الواجهة الرئيسية (تلقائي أو تعيين يدوي من الإدارة) */}
+          <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#131a24]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
+              <div>
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-[#007A3D] dark:text-[#d4a843]">
+                  <Star className="h-5 w-5" />
+                  سلايدر الفيديوهات والمواضيع البارزة في الواجهة الرئيسية
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  اختر بين عرض المواضيع البارزة تلقائياً أو تحديد وترتيب شرائح
+                  السلايدر يدوياً من الفيديوهات وقوائم التشغيل (حتى 10 شرائح).
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSiteForm({ ...siteForm, heroSliderMode: 'auto' })
+                  }
+                  className={`rounded-lg px-3.5 py-2 text-xs font-extrabold transition-colors ${
+                    siteForm.heroSliderMode !== 'manual'
+                      ? 'bg-[#007A3D] text-white dark:bg-[#d4a843] dark:text-[#0b0f14]'
+                      : 'border border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-[#0b0f14] dark:text-slate-300'
+                  }`}
+                >
+                  تلقائي
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSiteForm({ ...siteForm, heroSliderMode: 'manual' })
+                  }
+                  className={`rounded-lg px-3.5 py-2 text-xs font-extrabold transition-colors ${
+                    siteForm.heroSliderMode === 'manual'
+                      ? 'bg-[#007A3D] text-white dark:bg-[#d4a843] dark:text-[#0b0f14]'
+                      : 'border border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-[#0b0f14] dark:text-slate-300'
+                  }`}
+                >
+                  تعيين يدوي من الإدارة
+                </button>
+              </div>
+            </div>
+
+            {siteForm.heroSliderMode === 'manual' && (
+              <div className="grid gap-5 lg:grid-cols-2">
+                {/* العناصر المختارة في السلايدر مع إعادة الترتيب */}
+                <div className="space-y-2.5">
+                  <h3 className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
+                    الشرائح المختارة حالياً (
+                    {(siteForm.heroSliderIds || []).length} / 10)
+                  </h3>
+                  {(siteForm.heroSliderIds || []).length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                      لم تختر أي شريحة يدوياً بعد — اختر من القائمة المجاورة. في
+                      حال تركها فارغة سيعرض السلايدر تلقائياً الفيديوهات المميزة.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {(siteForm.heroSliderIds || []).map((itemId, idx) => {
+                        const vid = videos.find((v) => v.id === itemId);
+                        const pl = playlists.find((p) => p.id === itemId);
+                        const title = vid?.title || pl?.title || itemId;
+                        const kindLabel = pl ? 'قائمة تشغيل' : 'فيديو';
+                        return (
+                          <div
+                            key={itemId}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-slate-800 dark:bg-[#0b0f14]"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <span className="ml-2 inline-block rounded bg-[#007A3D]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#007A3D] dark:bg-[#d4a843]/15 dark:text-[#d4a843]">
+                                #{idx + 1} · {kindLabel}
+                              </span>
+                              <span className="truncate font-bold text-slate-800 dark:text-slate-100">
+                                {title}
+                              </span>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => {
+                                  const next = [
+                                    ...(siteForm.heroSliderIds || []),
+                                  ];
+                                  [next[idx - 1], next[idx]] = [
+                                    next[idx],
+                                    next[idx - 1],
+                                  ];
+                                  setSiteForm({
+                                    ...siteForm,
+                                    heroSliderIds: next,
+                                  });
+                                }}
+                                className="rounded border border-slate-300 p-1 text-slate-600 disabled:opacity-35 dark:border-slate-700 dark:text-slate-300"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={
+                                  idx ===
+                                  (siteForm.heroSliderIds || []).length - 1
+                                }
+                                onClick={() => {
+                                  const next = [
+                                    ...(siteForm.heroSliderIds || []),
+                                  ];
+                                  [next[idx], next[idx + 1]] = [
+                                    next[idx + 1],
+                                    next[idx],
+                                  ];
+                                  setSiteForm({
+                                    ...siteForm,
+                                    heroSliderIds: next,
+                                  });
+                                }}
+                                className="rounded border border-slate-300 p-1 text-slate-600 disabled:opacity-35 dark:border-slate-700 dark:text-slate-300"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSiteForm({
+                                    ...siteForm,
+                                    heroSliderIds: (
+                                      siteForm.heroSliderIds || []
+                                    ).filter((x) => x !== itemId),
+                                  })
+                                }
+                                className="rounded bg-[#C8102E]/15 p-1 text-[#C8102E]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* قائمة الفيديوهات وقوائم التشغيل المتاحة للإضافة */}
+                <div className="space-y-2.5">
+                  <h3 className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
+                    إضافة من الفيديوهات وقوائم التشغيل المنشورة
+                  </h3>
+                  <div className="max-h-60 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-2.5 dark:border-slate-800">
+                    {[
+                      ...videos
+                        .filter((v) => v.visible !== false)
+                        .map((v) => ({
+                          id: v.id,
+                          title: v.title,
+                          kind: 'فيديو' as const,
+                        })),
+                      ...playlists
+                        .filter((p) => p.visible !== false)
+                        .map((p) => ({
+                          id: p.id,
+                          title: p.title,
+                          kind: 'قائمة تشغيل' as const,
+                        })),
+                    ].map((entry) => {
+                      const alreadyAdded = (
+                        siteForm.heroSliderIds || []
+                      ).includes(entry.id);
+                      return (
+                        <div
+                          key={entry.id}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-[#0b0f14]"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className="ml-2 text-[10px] font-bold text-[#007A3D] dark:text-[#d4a843]">
+                              [{entry.kind}]
+                            </span>
+                            <span className="truncate font-semibold text-slate-800 dark:text-slate-200">
+                              {entry.title}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={
+                              alreadyAdded ||
+                              (siteForm.heroSliderIds || []).length >= 10
+                            }
+                            onClick={() =>
+                              setSiteForm({
+                                ...siteForm,
+                                heroSliderIds: [
+                                  ...(siteForm.heroSliderIds || []),
+                                  entry.id,
+                                ],
+                              })
+                            }
+                            className="shrink-0 rounded-lg bg-[#007A3D] px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-40 dark:bg-[#d4a843] dark:text-[#0b0f14]"
+                          >
+                            {alreadyAdded ? 'مضاف' : 'إضافة'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 4. الهوية والنصوص القانونية */}
+          <div className="grid gap-6 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#131a24] lg:grid-cols-2">
             <div className="space-y-4">
-              <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                النصوص التعريفية والقانونية
+              <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#007A3D] dark:text-[#d4a843]">
+                <Sparkles className="h-5 w-5" />
+                هوية المنصة ومحتوى الواجهة
               </h2>
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  نبذة عن المنصة (في التذييل)
+                  اسم المنصة
                 </label>
-                <textarea
-                  rows={3}
-                  value={siteForm.aboutText}
+                <input
+                  type="text"
+                  required
+                  value={siteForm.siteName}
                   onChange={(e) =>
-                    setSiteForm({ ...siteForm, aboutText: e.target.value })
+                    setSiteForm({ ...siteForm, siteName: e.target.value })
                   }
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
                 />
@@ -2479,13 +2808,13 @@ export function AdminDashboard({
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  سياسة الخصوصية
+                  الشعار النصي الفرعي (Tagline)
                 </label>
-                <textarea
-                  rows={3}
-                  value={siteForm.privacyPolicy}
+                <input
+                  type="text"
+                  value={siteForm.tagline}
                   onChange={(e) =>
-                    setSiteForm({ ...siteForm, privacyPolicy: e.target.value })
+                    setSiteForm({ ...siteForm, tagline: e.target.value })
                   }
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
                 />
@@ -2493,26 +2822,107 @@ export function AdminDashboard({
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  شروط الاستخدام
+                  العنوان الرئيسي في الصفحة الرئيسية
+                </label>
+                <input
+                  type="text"
+                  value={siteForm.heroTitle}
+                  onChange={(e) =>
+                    setSiteForm({ ...siteForm, heroTitle: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  النص الترحيبي أسفل العنوان الرئيسي
                 </label>
                 <textarea
                   rows={3}
-                  value={siteForm.termsOfUse}
+                  value={siteForm.heroSubtitle}
                   onChange={(e) =>
-                    setSiteForm({ ...siteForm, termsOfUse: e.target.value })
+                    setSiteForm({ ...siteForm, heroSubtitle: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  نص حقوق الملكية (Footer)
+                </label>
+                <input
+                  type="text"
+                  value={siteForm.copyrightText}
+                  onChange={(e) =>
+                    setSiteForm({ ...siteForm, copyrightText: e.target.value })
                   }
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
                 />
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={savingSettings}
-              className="w-full rounded-xl bg-[#007A3D] py-3.5 text-sm font-extrabold text-white shadow-sm disabled:opacity-60 dark:bg-[#d4a843] dark:text-[#0b0f14]"
-            >
-              {savingSettings ? 'جاري الحفظ...' : 'حفظ جميع إعدادات الموقع'}
-            </button>
+            <div className="flex flex-col justify-between space-y-4">
+              <div className="space-y-4">
+                <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  النصوص التعريفية والقانونية
+                </h2>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    نبذة عن المنصة (في التذييل)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={siteForm.aboutText}
+                    onChange={(e) =>
+                      setSiteForm({ ...siteForm, aboutText: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    سياسة الخصوصية
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={siteForm.privacyPolicy}
+                    onChange={(e) =>
+                      setSiteForm({
+                        ...siteForm,
+                        privacyPolicy: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    شروط الاستخدام
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={siteForm.termsOfUse}
+                    onChange={(e) =>
+                      setSiteForm({ ...siteForm, termsOfUse: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 dark:border-slate-800 dark:bg-[#0b0f14] dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="w-full rounded-xl bg-[#007A3D] py-3.5 text-sm font-extrabold text-white shadow-sm disabled:opacity-60 dark:bg-[#d4a843] dark:text-[#0b0f14]"
+              >
+                {savingSettings ? 'جاري الحفظ...' : 'حفظ جميع إعدادات الموقع'}
+              </button>
+            </div>
           </div>
         </form>
       )}
